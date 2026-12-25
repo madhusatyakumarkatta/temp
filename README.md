@@ -1,1 +1,1 @@
-
+[![Architecture diagram of madhusatyakumarkatta/temp](https://gitdiagram.com/madhusatyakumarkatta/temp/diagram.png)](https://gitdiagram.com/madhusatyakumarkatta/temp?utm_source=readme&utm_medium=picture)
