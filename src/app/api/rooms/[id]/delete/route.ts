@@ -6,7 +6,9 @@ import { eq } from "drizzle-orm";
 import { hashToken, timingSafeMatch } from "@/lib/crypto";
 import { getStorageDriver } from "@/lib/storage";
 import { processRoomDeletion } from "@/lib/cleanup";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
+const uuidSchema = z.string().uuid();
 const deleteSchema = z.object({
   managementToken: z.string().min(16),
 });
@@ -16,9 +18,18 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`room_delete:${ip}`, 20, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many deletion attempts. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const { id } = await params;
-    if (!id) {
-      return NextResponse.json({ error: "Room ID is required." }, { status: 400 });
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json({ error: "Valid Room ID is required." }, { status: 400 });
     }
 
     const body = await req.json();

@@ -13,6 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatBytes, formatRemainingTime, formatDate } from "@/lib/format";
+import { ClipboardTextViewer } from "@/components/ClipboardTextViewer";
 
 interface DropFile {
   id: string;
@@ -25,6 +26,7 @@ interface DropData {
   id: string;
   expiresAt: string;
   remainingSeconds: number;
+  textContent?: string | null;
   totalBytes: number;
   fileCount: number;
   files: DropFile[];
@@ -136,7 +138,7 @@ export default function RoomRetrievalPage({
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `doingdrop-${data?.id.slice(0, 8) || "files"}.zip`;
+      a.download = `temp-${data?.id.slice(0, 8) || "files"}.zip`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -168,14 +170,14 @@ export default function RoomRetrievalPage({
           <p className="text-xs text-neutral-500 leading-relaxed">
             {error || "This drop has expired, been deleted, or does not exist."}
             <br />
-            doingdrop automatically wipes expired files from storage to protect privacy.
+            temp automatically wipes expired files from storage to protect privacy.
           </p>
           <div className="pt-2">
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-neutral-900 text-white rounded-lg text-xs font-semibold hover:bg-neutral-800 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to doingdrop
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to temp
             </Link>
           </div>
         </div>
@@ -195,10 +197,18 @@ export default function RoomRetrievalPage({
                 Verified Active Drop
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-neutral-950 tracking-tight">
-                Shared Files
+                {data.textContent && data.files.length > 0
+                  ? "Shared Clipboard & Files"
+                  : data.textContent
+                    ? "Shared Clipboard"
+                    : "Shared Files"}
               </h1>
               <p className="text-xs text-neutral-500 mt-0.5">
-                {data.files.length} file{data.files.length === 1 ? "" : "s"} • {formatBytes(data.totalBytes)} total
+                {data.textContent && data.files.length === 0
+                  ? `${data.textContent.length.toLocaleString("en-US")} characters • ${formatBytes(data.totalBytes)}`
+                  : data.textContent
+                    ? `Clipboard text + ${data.files.length} file${data.files.length === 1 ? "" : "s"} • ${formatBytes(data.totalBytes)} total`
+                    : `${data.files.length} file${data.files.length === 1 ? "" : "s"} • ${formatBytes(data.totalBytes)} total`}
               </p>
             </div>
 
@@ -219,64 +229,71 @@ export default function RoomRetrievalPage({
             <span className="text-xs text-neutral-500">
               Expires {formatDate(data.expiresAt)}
             </span>
-            <button
-              type="button"
-              onClick={handleDownloadZip}
-              disabled={isZipping}
-              className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-400 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-2xs"
-            >
-              {isZipping ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Generating ZIP...
-                </>
-              ) : (
-                <>
-                  <Archive className="w-3.5 h-3.5" />
-                  Download All as ZIP
-                </>
-              )}
-            </button>
+            {data.files.length > 0 && (
+              <button
+                type="button"
+                onClick={handleDownloadZip}
+                disabled={isZipping}
+                className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-400 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-2xs"
+              >
+                {isZipping ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Generating ZIP...
+                  </>
+                ) : (
+                  <>
+                    <Archive className="w-3.5 h-3.5" />
+                    Download All as ZIP
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Files list */}
-        <div className="bg-white border border-neutral-200 rounded-2xl divide-y divide-neutral-100 shadow-xs overflow-hidden">
-          {data.files.map((file) => (
-            <div
-              key={file.id}
-              className="p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-neutral-50/50 transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-600 shrink-0">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-xs sm:text-sm font-semibold text-neutral-900 truncate">
-                    {file.filename}
-                  </h4>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
-                    {formatBytes(file.sizeBytes)} • {file.mimeType}
-                  </p>
-                </div>
-              </div>
+        {/* Clipboard text */}
+        {data.textContent && <ClipboardTextViewer text={data.textContent} />}
 
-              <button
-                type="button"
-                onClick={() => handleDownloadFile(file)}
-                disabled={downloadingId === file.id}
-                className="px-3.5 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-900 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+        {/* Files list */}
+        {data.files.length > 0 && (
+          <div className="bg-white border border-neutral-200 rounded-2xl divide-y divide-neutral-100 shadow-xs overflow-hidden">
+            {data.files.map((file) => (
+              <div
+                key={file.id}
+                className="p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-neutral-50/50 transition-colors"
               >
-                {downloadingId === file.id ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                <span>Download</span>
-              </button>
-            </div>
-          ))}
-        </div>
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-600 shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xs sm:text-sm font-semibold text-neutral-900 truncate">
+                      {file.filename}
+                    </h4>
+                    <p className="text-[11px] text-neutral-400 mt-0.5">
+                      {formatBytes(file.sizeBytes)} • {file.mimeType}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleDownloadFile(file)}
+                  disabled={downloadingId === file.id}
+                  className="px-3.5 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-900 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                >
+                  {downloadingId === file.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>Download</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Security and cleanup notice */}
         <div className="text-center text-xs text-neutral-600 space-y-1">

@@ -7,7 +7,7 @@ export class SupabaseStorageDriver implements StorageDriver {
   private bucket: string;
 
   constructor() {
-    this.bucket = env.SUPABASE_STORAGE_BUCKET || "doingdrop-files";
+    this.bucket = env.SUPABASE_STORAGE_BUCKET || "temp-files";
   }
 
   async createUploadUrl(
@@ -114,9 +114,7 @@ export class SupabaseStorageDriver implements StorageDriver {
         const deletedSet = new Set(deletedKeys);
         for (const k of keys) {
           if (!deletedSet.has(k)) {
-            // Check if full path was returned or just filename
-            const match = deletedKeys.some((d) => k.endsWith(d));
-            if (!match) failed.push(k);
+            failed.push(k);
           }
         }
       }

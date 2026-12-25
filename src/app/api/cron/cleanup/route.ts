@@ -5,20 +5,15 @@ import { timingSafeMatch, hashToken } from "@/lib/crypto";
 
 export async function POST(req: NextRequest) {
   try {
-    // Authenticate worker: check Authorization: Bearer <CLEANUP_SECRET> or ?secret=<CLEANUP_SECRET>
+    // Authenticate strictly via Authorization: Bearer header (never query params, which leak to edge/access logs)
     const authHeader = req.headers.get("authorization");
-    const searchParams = req.nextUrl.searchParams;
-    const querySecret = searchParams.get("secret");
-
     let providedSecret = "";
     if (authHeader && authHeader.startsWith("Bearer ")) {
       providedSecret = authHeader.slice(7).trim();
-    } else if (querySecret) {
-      providedSecret = querySecret.trim();
     }
 
     if (!providedSecret) {
-      return NextResponse.json({ error: "Unauthorized. Secret required." }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized. Bearer secret required." }, { status: 401 });
     }
 
     // Compare hash with timing safe match against CLEANUP_SECRET or Vercel's automatic CRON_SECRET
@@ -50,7 +45,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Support GET for simple cron triggers (e.g. Vercel Cron or simple monitoring curls)
+// Keep GET for Vercel Cron, which sends Authorization: Bearer <CRON_SECRET> automatically
 export async function GET(req: NextRequest) {
   return POST(req);
 }

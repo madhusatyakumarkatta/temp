@@ -3,6 +3,7 @@ import {
   validateDuration,
   sanitizeFilename,
   checkRateLimit,
+  getClientIp,
 } from "../src/lib/security";
 import {
   generateShareToken,
@@ -13,14 +14,16 @@ import {
   timingSafeMatch,
   createEphemeralToken,
   verifyEphemeralToken,
+  signStorageAction,
+  verifyStorageAction,
 } from "../src/lib/crypto";
 import { getDb } from "../src/lib/db";
 import { rooms, files } from "../src/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { runCleanupWorker, processRoomDeletion } from "../src/lib/cleanup";
-import { LocalStorageDriver } from "../src/lib/storage/local";
+import { LocalStorageDriver, isValidLocalStorageKey } from "../src/lib/storage/local";
 
-describe("doingdrop Security & Supabase Integration Test Suite", () => {
+describe("temp Security & Supabase Integration Test Suite", () => {
   describe("Duration & Expiry Presets", () => {
     it("validates the default 24-hour preset", () => {
       const seconds = validateDuration("24h");
@@ -222,7 +225,7 @@ describe("doingdrop Security & Supabase Integration Test Suite", () => {
 
       // Add test file
       const dummyKey = `drops/${room.id}/test_file.txt`;
-      await storage.saveFile(dummyKey, Buffer.from("Hello doingdrop"));
+      await storage.saveFile(dummyKey, Buffer.from("Hello temp"));
 
       await db.insert(files).values({
         roomId: room.id,
@@ -335,6 +338,83 @@ describe("doingdrop Security & Supabase Integration Test Suite", () => {
       // Verify file is gone
       const check = await storage.verifyObject(fileKey);
       expect(check.exists).toBe(false);
+    });
+
+    it("stores, retrieves, and deletes clipboard text-only drops", async () => {
+      const db = await getDb();
+      const shareToken = generateShareToken();
+      const shareTokenHash = hashToken(shareToken);
+      const accessCode = generateAccessCode();
+      const accessCodeHash = hashAccessCode(accessCode);
+      const managementTokenHash = hashToken(generateManagementToken());
+      const snippet = "Hello clipboard!\nLine 2\tindented";
+      const textBytes = Buffer.byteLength(snippet, "utf8");
+
+      const [room] = await db
+        .insert(rooms)
+        .values({
+          shareTokenHash,
+          accessCodeHash,
+          managementTokenHash,
+          status: "active",
+          textContent: snippet,
+          totalBytes: textBytes,
+          fileCount: 0,
+          durationSeconds: 3600,
+          expiresAt: new Date(Date.now() + 3600 * 1000),
+        })
+        .returning();
+
+      const [fetched] = await db
+        .select()
+        .from(rooms)
+        .where(eq(rooms.shareTokenHash, shareTokenHash));
+      expect(fetched.textContent).toBe(snippet);
+      expect(fetched.fileCount).toBe(0);
+      expect(fetched.totalBytes).toBe(textBytes);
+
+      const deleted = await processRoomDeletion(
+        db,
+        new LocalStorageDriver(),
+        room.id,
+        "early_deletion"
+      );
+      expect(deleted).toBe(true);
+
+      const [afterDelete] = await db
+        .select()
+        .from(rooms)
+        .where(eq(rooms.id, room.id));
+      expect(afterDelete).toBeUndefined();
+    });
+  });
+
+  describe("Cloudflare & Local Storage Hardening", () => {
+    it("prefers cf-connecting-ip over spoofable x-forwarded-for", () => {
+      const req = new Request("http://localhost:3000/api/rooms", {
+        headers: {
+          "x-forwarded-for": "1.2.3.4",
+          "x-real-ip": "5.6.7.8",
+          "cf-connecting-ip": "9.10.11.12",
+        },
+      });
+      expect(getClientIp(req)).toBe("9.10.11.12");
+    });
+
+    it("signs and verifies local storage action URLs and rejects tampering", () => {
+      const key = "drops/room-1/file-1_test.txt";
+      const { exp, sig } = signStorageAction("upload", key, 60);
+      expect(verifyStorageAction("upload", key, String(exp), sig)).toBe(true);
+      expect(verifyStorageAction("download", key, String(exp), sig)).toBe(false);
+      expect(verifyStorageAction("upload", "drops/room-1/other.txt", String(exp), sig)).toBe(false);
+      expect(verifyStorageAction("upload", key, String(exp - 120), sig)).toBe(false);
+    });
+
+    it("rejects invalid or traversing local storage keys", () => {
+      expect(isValidLocalStorageKey("drops/abc/file.txt")).toBe(true);
+      expect(isValidLocalStorageKey("../secret.txt")).toBe(false);
+      expect(isValidLocalStorageKey("drops/../secret.txt")).toBe(false);
+      expect(isValidLocalStorageKey("other/file.txt")).toBe(false);
     });
   });
 });

@@ -79,6 +79,8 @@ export async function POST(req: NextRequest) {
       readToken,
       expiresAt: room.expiresAt.toISOString(),
       remainingSeconds,
+      textContent: room.textContent ?? null,
+      hasText: Boolean(room.textContent),
       totalBytes: room.totalBytes,
       fileCount: roomFiles.length,
       files: roomFiles,

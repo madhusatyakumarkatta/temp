@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { formatBytes, formatRemainingTime } from "@/lib/format";
+import { ClipboardTextViewer } from "@/components/ClipboardTextViewer";
 import Link from "next/link";
 
 interface DropFile {
@@ -28,6 +29,7 @@ interface DropData {
   readToken: string;
   expiresAt: string;
   remainingSeconds: number;
+  textContent?: string | null;
   totalBytes: number;
   fileCount: number;
   files: DropFile[];
@@ -152,7 +154,7 @@ function RetrieveContent() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `tempdrop-${data.id.slice(0, 8)}.zip`;
+      a.download = `temp-${data.id.slice(0, 8)}.zip`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -231,7 +233,11 @@ function RetrieveContent() {
                     <ShieldCheck className="w-3 h-3 text-emerald-600" /> Authorized
                   </div>
                   <h3 className="text-lg font-bold text-neutral-950">
-                    {data.files.length} file{data.files.length === 1 ? "" : "s"} ready
+                    {data.textContent && data.files.length > 0
+                      ? `Clipboard + ${data.files.length} file${data.files.length === 1 ? "" : "s"} ready`
+                      : data.textContent
+                        ? "Clipboard text ready"
+                        : `${data.files.length} file${data.files.length === 1 ? "" : "s"} ready`}
                   </h3>
                   <p className="text-xs text-neutral-400">Total {formatBytes(data.totalBytes)}</p>
                 </div>
@@ -247,52 +253,63 @@ function RetrieveContent() {
                 </div>
               </div>
 
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleDownloadZip}
-                  disabled={isZipping}
-                  className="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  {isZipping ? <Loader2 className="w-3 h-3 animate-spin" /> : <Archive className="w-3 h-3" />}
-                  Download All as ZIP
-                </button>
-              </div>
+              {data.textContent && (
+                <ClipboardTextViewer
+                  text={data.textContent}
+                  maxHeightClass="max-h-72"
+                />
+              )}
 
-              <div className="divide-y divide-neutral-100 border border-neutral-100 rounded-xl overflow-hidden">
-                {data.files.map((file) => (
-                  <div
-                    key={file.id}
-                    className="p-3.5 flex items-center justify-between gap-3 hover:bg-neutral-50"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <FileText className="w-4 h-4 text-neutral-400 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-neutral-900 truncate">
-                          {file.filename}
-                        </p>
-                        <p className="text-[10px] text-neutral-400">
-                          {formatBytes(file.sizeBytes)}
-                        </p>
-                      </div>
-                    </div>
-
+              {data.files.length > 0 && (
+                <>
+                  <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => handleDownloadFile(file)}
-                      disabled={downloadingId === file.id}
-                      className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium rounded-md flex items-center gap-1 cursor-pointer"
+                      onClick={handleDownloadZip}
+                      disabled={isZipping}
+                      className="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      {downloadingId === file.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Download className="w-3 h-3" />
-                      )}
-                      <span>Download</span>
+                      {isZipping ? <Loader2 className="w-3 h-3 animate-spin" /> : <Archive className="w-3 h-3" />}
+                      Download All as ZIP
                     </button>
                   </div>
-                ))}
-              </div>
+
+                  <div className="divide-y divide-neutral-100 border border-neutral-100 rounded-xl overflow-hidden">
+                    {data.files.map((file) => (
+                      <div
+                        key={file.id}
+                        className="p-3.5 flex items-center justify-between gap-3 hover:bg-neutral-50"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <FileText className="w-4 h-4 text-neutral-400 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-neutral-900 truncate">
+                              {file.filename}
+                            </p>
+                            <p className="text-[10px] text-neutral-400">
+                              {formatBytes(file.sizeBytes)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadFile(file)}
+                          disabled={downloadingId === file.id}
+                          className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium rounded-md flex items-center gap-1 cursor-pointer"
+                        >
+                          {downloadingId === file.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Download className="w-3 h-3" />
+                          )}
+                          <span>Download</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

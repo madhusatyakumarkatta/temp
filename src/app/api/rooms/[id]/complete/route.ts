@@ -1,17 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { rooms, files } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { hashToken, timingSafeMatch } from "@/lib/crypto";
 import { getStorageDriver } from "@/lib/storage";
+import { checkRateLimit, getClientIp } from "@/lib/security";
+
+const uuidSchema = z.string().uuid();
+const completeSchema = z.object({
+  managementToken: z.string().min(16),
+});
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`room_complete:${ip}`, 30, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait before trying again." },
+        { status: 429 }
+      );
+    }
+
     const { id } = await params;
-    if (!id) {
-      return NextResponse.json({ error: "Missing room id." }, { status: 400 });
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json({ error: "Invalid room id." }, { status: 400 });
+    }
+
+    const body = await req.json().catch(() => null);
+    const parsed = completeSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Valid management token is required to finalize upload." },
+        { status: 400 }
+      );
     }
 
     const db = await getDb();
@@ -21,6 +47,14 @@ export async function POST(
 
     if (!room) {
       return NextResponse.json({ error: "Drop session not found." }, { status: 404 });
+    }
+
+    const providedHash = hashToken(parsed.data.managementToken);
+    if (!timingSafeMatch(providedHash, room.managementTokenHash)) {
+      return NextResponse.json(
+        { error: "Invalid management token. Finalization unauthorized." },
+        { status: 403 }
+      );
     }
 
     if (room.status !== "pending") {
@@ -39,10 +73,10 @@ export async function POST(
       );
     }
 
-    // Verify each file physically in storage
+    // Verify each file physically in storage, including exact declared byte size
     const missingFiles: string[] = [];
     for (const f of roomFiles) {
-      const check = await storage.verifyObject(f.storageKey);
+      const check = await storage.verifyObject(f.storageKey, f.sizeBytes);
       if (!check.exists) {
         missingFiles.push(f.originalFilename);
       }
@@ -51,7 +85,7 @@ export async function POST(
     if (missingFiles.length > 0) {
       return NextResponse.json(
         {
-          error: "Upload verification failed. Some files were not successfully uploaded.",
+          error: "Upload verification failed. Some files were missing or did not match the declared size.",
           missingFiles,
         },
         { status: 400 }

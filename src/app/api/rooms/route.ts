@@ -17,6 +17,7 @@ import {
 } from "@/lib/security";
 import { getStorageDriver } from "@/lib/storage";
 import { env } from "@/lib/env";
+import { MAX_TEXT_LENGTH } from "@/lib/format";
 import crypto from "crypto";
 
 const fileInputSchema = z.object({
@@ -27,7 +28,11 @@ const fileInputSchema = z.object({
 
 const createRoomSchema = z.object({
   duration: z.union([z.string(), z.number()]),
-  files: z.array(fileInputSchema).min(1),
+  text: z
+    .string()
+    .max(MAX_TEXT_LENGTH, `Clipboard text cannot exceed ${MAX_TEXT_LENGTH.toLocaleString("en-US")} characters.`)
+    .optional(),
+  files: z.array(fileInputSchema).default([]),
 });
 
 export async function POST(req: NextRequest) {
@@ -51,7 +56,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { duration, files: inputFiles } = parsed.data;
+    const { duration, text, files: inputFiles } = parsed.data;
+    const textContent = text && text.trim().length > 0 ? text : null;
+
+    if (!textContent && inputFiles.length === 0) {
+      return NextResponse.json(
+        { error: "Provide clipboard text or at least one file to create a drop." },
+        { status: 400 }
+      );
+    }
 
     // Check file count limit
     if (inputFiles.length > env.MAX_FILES_COUNT) {
@@ -64,7 +77,7 @@ export async function POST(req: NextRequest) {
     // Check individual and total file sizes
     const maxSingleBytes = env.MAX_FILE_SIZE_MB * 1024 * 1024;
     const maxTotalBytes = env.MAX_TOTAL_SIZE_MB * 1024 * 1024;
-    let totalBytes = 0;
+    let totalBytes = textContent ? Buffer.byteLength(textContent, "utf8") : 0;
 
     for (const f of inputFiles) {
       if (f.size > maxSingleBytes) {
@@ -100,8 +113,11 @@ export async function POST(req: NextRequest) {
     const accessCodeHash = hashAccessCode(accessCode);
     const managementTokenHash = hashToken(managementToken);
 
-    // Initial temporary expiry (activated upon upload completion)
-    const initialExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour upload window
+    const isTextOnly = inputFiles.length === 0;
+    // Text-only drops activate immediately; drops with files stay pending until upload verification
+    const initialExpiresAt = isTextOnly
+      ? new Date(Date.now() + durationSeconds * 1000)
+      : new Date(Date.now() + 60 * 60 * 1000); // 1 hour upload window
 
     const db = await getDb();
     const storage = getStorageDriver();
@@ -112,7 +128,8 @@ export async function POST(req: NextRequest) {
         shareTokenHash,
         accessCodeHash,
         managementTokenHash,
-        status: "pending",
+        status: isTextOnly ? "active" : "pending",
+        textContent,
         totalBytes,
         fileCount: inputFiles.length,
         durationSeconds,
@@ -157,10 +174,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       roomId: createdRoom.id,
+      status: createdRoom.status,
+      expiresAt: isTextOnly ? createdRoom.expiresAt.toISOString() : undefined,
       shareToken,
       accessCode,
       managementToken,
       durationSeconds,
+      hasText: Boolean(textContent),
       files: fileResponses,
     });
   } catch (error: any) {

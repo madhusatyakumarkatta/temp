@@ -34,7 +34,6 @@ export async function getDb() {
   }
 
   const pglite = new PGlite(dataDir);
-  dbInstance = drizzlePglite(pglite, { schema });
 
   // Auto-initialize tables for PGlite if needed
   if (!isInitialized) {
@@ -46,6 +45,7 @@ export async function getDb() {
           access_code_hash TEXT NOT NULL,
           management_token_hash TEXT NOT NULL,
           status TEXT NOT NULL DEFAULT 'pending',
+          text_content TEXT,
           total_bytes BIGINT NOT NULL DEFAULT 0,
           file_count INTEGER NOT NULL DEFAULT 0,
           duration_seconds INTEGER NOT NULL DEFAULT 86400,
@@ -53,6 +53,8 @@ export async function getDb() {
           expires_at TIMESTAMPTZ NOT NULL,
           deleted_at TIMESTAMPTZ
         );
+
+        ALTER TABLE rooms ADD COLUMN IF NOT EXISTS text_content TEXT;
 
         CREATE TABLE IF NOT EXISTS files (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -87,9 +89,11 @@ export async function getDb() {
       isInitialized = true;
     } catch (err) {
       console.error("Failed to initialize PGlite schema:", err);
+      throw err;
     }
   }
 
+  dbInstance = drizzlePglite(pglite, { schema });
   return dbInstance;
 }
 

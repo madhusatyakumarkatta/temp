@@ -1,8 +1,16 @@
 "use client";
 
 import React, { useState, useRef, useCallback } from "react";
-import { UploadCloud, File as FileIcon, X, CheckCircle2, AlertCircle } from "lucide-react";
-import { formatBytes } from "@/lib/format";
+import {
+  UploadCloud,
+  File as FileIcon,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  ClipboardPaste,
+  ClipboardType,
+} from "lucide-react";
+import { formatBytes, MAX_TEXT_LENGTH } from "@/lib/format";
 
 export interface SelectedFileItem {
   id: string;
@@ -22,6 +30,7 @@ export interface UploadCompletePayload {
   managementToken: string;
   expiresAt: string;
   durationSeconds: number;
+  textContent?: string | null;
   files: Array<{
     id: string;
     filename: string;
@@ -45,6 +54,7 @@ export function UploadDropzone({
   maxSingleSizeMb = 100,
   maxTotalSizeMb = 500,
 }: UploadDropzoneProps) {
+  const [textContent, setTextContent] = useState("");
   const [items, setItems] = useState<SelectedFileItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -52,7 +62,8 @@ export function UploadDropzone({
   const [generalError, setGeneralError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const totalBytes = items.reduce((acc, curr) => acc + curr.size, 0);
+  const hasText = textContent.trim().length > 0;
+  const totalFileBytes = items.reduce((acc, curr) => acc + curr.size, 0);
   const maxTotalBytes = maxTotalSizeMb * 1024 * 1024;
   const maxSingleBytes = maxSingleSizeMb * 1024 * 1024;
 
@@ -67,7 +78,7 @@ export function UploadDropzone({
       }
 
       const validItems: SelectedFileItem[] = [];
-      let tempTotal = totalBytes;
+      let tempTotal = totalFileBytes;
 
       for (const f of incoming) {
         if (f.size > maxSingleBytes) {
@@ -98,13 +109,41 @@ export function UploadDropzone({
 
       setItems((prev) => [...prev, ...validItems]);
     },
-    [items, totalBytes, maxFilesCount, maxSingleBytes, maxTotalBytes, maxSingleSizeMb, maxTotalSizeMb]
+    [items, totalFileBytes, maxFilesCount, maxSingleBytes, maxTotalBytes, maxSingleSizeMb, maxTotalSizeMb]
   );
 
   const removeItem = (id: string) => {
     if (isUploading) return;
     setItems((prev) => prev.filter((item) => item.id !== id));
     setGeneralError(null);
+  };
+
+  const handlePasteButton = async () => {
+    setGeneralError(null);
+    try {
+      const pasted = await navigator.clipboard.readText();
+      if (!pasted) {
+        setGeneralError("Your clipboard is empty or contains non-text data.");
+        return;
+      }
+      const next = textContent ? `${textContent}\n${pasted}` : pasted;
+      if (next.length > MAX_TEXT_LENGTH) {
+        setGeneralError(`Clipboard text cannot exceed ${MAX_TEXT_LENGTH.toLocaleString("en-US")} characters.`);
+        return;
+      }
+      setTextContent(next);
+    } catch {
+      setGeneralError("Clipboard access denied by browser. Use Ctrl+V / Cmd+V directly in the box.");
+    }
+  };
+
+  const handleContainerPaste = (e: React.ClipboardEvent) => {
+    if (isUploading) return;
+    const pastedFiles = e.clipboardData?.files;
+    if (pastedFiles && pastedFiles.length > 0) {
+      e.preventDefault();
+      handleFilesAdded(pastedFiles);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -125,12 +164,12 @@ export function UploadDropzone({
     }
   };
 
-  // Execute upload to signed URLs and complete room
+  // Create drop (text-only activates immediately; with files uploads directly to signed URLs)
   const startUpload = async () => {
-    if (items.length === 0 || isUploading) return;
+    if ((!hasText && items.length === 0) || isUploading) return;
     setIsUploading(true);
     setGeneralError(null);
-    setUploadStep("Initializing secure drop session...");
+    setUploadStep("Creating secure drop session...");
 
     try {
       // 1. Create upload session via POST /api/rooms
@@ -139,6 +178,7 @@ export function UploadDropzone({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           duration: selectedDuration,
+          text: hasText ? textContent : undefined,
           files: items.map((i) => ({
             name: i.name,
             size: i.size,
@@ -149,11 +189,35 @@ export function UploadDropzone({
 
       if (!initRes.ok) {
         const errData = await initRes.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to initialize upload session.");
+        throw new Error(errData.error || "Failed to initialize drop session.");
       }
 
       const initData = await initRes.json();
-      const { roomId, shareToken, accessCode, managementToken, files: targets } = initData;
+      const {
+        roomId,
+        shareToken,
+        accessCode,
+        managementToken,
+        durationSeconds,
+        expiresAt: immediateExpiresAt,
+        status,
+        files: targets,
+      } = initData;
+
+      // Text-only drop is already active — no file uploads or /complete needed
+      if (!targets || targets.length === 0 || status === "active") {
+        onUploadComplete({
+          roomId,
+          shareToken,
+          accessCode,
+          managementToken,
+          expiresAt: immediateExpiresAt || new Date(Date.now() + durationSeconds * 1000).toISOString(),
+          durationSeconds,
+          textContent: hasText ? textContent : null,
+          files: [],
+        });
+        return;
+      }
 
       // 2. Upload each file directly to its signed URL
       setUploadStep("Transferring files directly to private storage...");
@@ -166,7 +230,6 @@ export function UploadDropzone({
           prev.map((it, i) => (i === idx ? { ...it, status: "uploading", progress: 10 } : it))
         );
 
-        // Upload using XMLHttpRequest to report progress
         await new Promise<void>((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           xhr.open(target.method || "PUT", target.uploadUrl);
@@ -212,6 +275,8 @@ export function UploadDropzone({
 
       const completeRes = await fetch(`/api/rooms/${roomId}/complete`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ managementToken }),
       });
 
       if (!completeRes.ok) {
@@ -228,6 +293,7 @@ export function UploadDropzone({
         managementToken,
         expiresAt: completeData.expiresAt,
         durationSeconds: completeData.durationSeconds,
+        textContent: hasText ? textContent : null,
         files: targets.map((t: any) => ({
           id: t.id,
           filename: t.name,
@@ -237,21 +303,76 @@ export function UploadDropzone({
       });
     } catch (err: any) {
       console.error("Upload error:", err);
-      setGeneralError(err.message || "An unexpected error occurred during upload.");
+      setGeneralError(err.message || "An unexpected error occurred.");
       setIsUploading(false);
       setUploadStep("");
     }
   };
 
+  const submitLabel =
+    hasText && items.length > 0
+      ? `Share Clipboard & ${items.length} File${items.length === 1 ? "" : "s"} (${formatBytes(totalFileBytes)})`
+      : hasText
+        ? "Share Clipboard Text"
+        : `Upload Drop (${formatBytes(totalFileBytes)})`;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" onPaste={handleContainerPaste}>
+      {/* Clipboard Text Area */}
+      <div className="border border-neutral-200 rounded-2xl bg-white overflow-hidden focus-within:border-neutral-400 transition-colors">
+        <div className="px-4 py-2.5 bg-neutral-50/70 border-b border-neutral-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800">
+            <ClipboardType className="w-4 h-4 text-neutral-600" />
+            <span>Clipboard Text</span>
+            <span className="font-normal text-neutral-400">(optional)</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-neutral-400 font-mono">
+              {textContent.length.toLocaleString("en-US")} / {MAX_TEXT_LENGTH.toLocaleString("en-US")}
+            </span>
+            {textContent && !isUploading && (
+              <button
+                type="button"
+                onClick={() => setTextContent("")}
+                className="text-[11px] text-neutral-500 hover:text-neutral-900 px-1.5 py-0.5 rounded hover:bg-neutral-200/70 transition-colors cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handlePasteButton}
+              disabled={isUploading}
+              className="px-2.5 py-1 bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <ClipboardPaste className="w-3.5 h-3.5" />
+              Paste
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          value={textContent}
+          onChange={(e) => {
+            setGeneralError(null);
+            setTextContent(e.target.value);
+          }}
+          disabled={isUploading}
+          maxLength={MAX_TEXT_LENGTH}
+          rows={5}
+          placeholder="Paste text, notes, links, or code snippets here — or attach files below..."
+          className="w-full p-4 text-xs sm:text-sm font-mono text-neutral-800 placeholder:text-neutral-400 placeholder:font-sans focus:outline-hidden resize-y min-h-[120px] max-h-[360px] bg-white disabled:opacity-70"
+        />
+      </div>
+
       {/* Drop area */}
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => !isUploading && fileInputRef.current?.click()}
-        className={`relative border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center transition-all ${
+        className={`relative border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center transition-all ${
           isDragging
             ? "border-neutral-900 bg-neutral-100/70 scale-[0.99]"
             : "border-neutral-300 hover:border-neutral-400 bg-white"
@@ -269,16 +390,15 @@ export function UploadDropzone({
           }}
         />
 
-        <div className="mx-auto w-12 h-12 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-700 mb-4 shadow-2xs">
-          <UploadCloud className="w-6 h-6" />
+        <div className="mx-auto w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-700 mb-3 shadow-2xs">
+          <UploadCloud className="w-5 h-5" />
         </div>
 
-        <h3 className="text-base sm:text-lg font-semibold text-neutral-900 mb-1">
-          Drag and drop files here, or <span className="underline underline-offset-4">browse</span>
+        <h3 className="text-sm sm:text-base font-semibold text-neutral-900 mb-1">
+          Attach files (optional) — drop, paste, or <span className="underline underline-offset-4">browse</span>
         </h3>
         <p className="text-xs text-neutral-500 max-w-sm mx-auto">
           Up to {maxFilesCount} files, {maxSingleSizeMb}MB per file, {maxTotalSizeMb}MB total.
-          Encrypted in transit, zero account needed.
         </p>
       </div>
 
@@ -297,7 +417,7 @@ export function UploadDropzone({
               Selected Files ({items.length})
             </span>
             <span>
-              {formatBytes(totalBytes)} / {maxTotalSizeMb}MB
+              {formatBytes(totalFileBytes)} / {maxTotalSizeMb}MB
             </span>
           </div>
 
@@ -359,18 +479,25 @@ export function UploadDropzone({
               </div>
             </div>
           )}
+        </div>
+      )}
 
-          {!isUploading && (
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={startUpload}
-                className="w-full sm:w-auto px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
-              >
-                Upload Drop ({formatBytes(totalBytes)})
-              </button>
-            </div>
-          )}
+      {/* Submit Action */}
+      {(hasText || items.length > 0) && !isUploading && (
+        <div className="flex justify-end pt-1">
+          <button
+            type="button"
+            onClick={startUpload}
+            className="w-full sm:w-auto px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
+          >
+            {submitLabel}
+          </button>
+        </div>
+      )}
+
+      {isUploading && items.length === 0 && (
+        <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-600 text-center">
+          {uploadStep || "Creating drop..."}
         </div>
       )}
     </div>

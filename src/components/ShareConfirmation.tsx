@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { formatBytes, formatRemainingTime, formatDate } from "@/lib/format";
 import { UploadCompletePayload } from "./UploadDropzone";
+import { ClipboardTextViewer } from "./ClipboardTextViewer";
 
 interface ShareConfirmationProps {
   payload: UploadCompletePayload;
@@ -128,7 +129,7 @@ export function ShareConfirmation({ payload, onReset }: ShareConfirmationProps) 
         <div className="space-y-2">
           <label className="text-xs font-semibold text-neutral-700 flex items-center justify-between">
             <span>Access Code</span>
-            <span className="text-[11px] text-neutral-600 font-normal">Method 2 of 2 (enter on doingdrop)</span>
+            <span className="text-[11px] text-neutral-600 font-normal">Method 2 of 2 (enter on temp)</span>
           </label>
           <div className="flex items-center gap-2">
             <div className="flex-1 px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-lg flex items-center justify-between font-mono text-sm tracking-wider font-bold text-neutral-900">
@@ -154,7 +155,7 @@ export function ShareConfirmation({ payload, onReset }: ShareConfirmationProps) 
             type="button"
             onClick={() =>
               copyToClipboard(
-                `doingdrop File Share\nLink: ${shareUrl}\nAccess Code: ${payload.accessCode}\nExpires: ${formatDate(payload.expiresAt)}`,
+                `temp Clipboard Share\nLink: ${shareUrl}\nAccess Code: ${payload.accessCode}\nExpires: ${formatDate(payload.expiresAt)}`,
                 "both"
               )
             }
@@ -165,29 +166,46 @@ export function ShareConfirmation({ payload, onReset }: ShareConfirmationProps) 
           </button>
         </div>
 
+        {/* Clipboard text preview */}
+        {payload.textContent && (
+          <ClipboardTextViewer
+            text={payload.textContent}
+            title="Shared Clipboard Text"
+            maxHeightClass="max-h-56"
+          />
+        )}
+
         {/* File summary */}
-        <div className="border-t border-neutral-100 pt-4 space-y-2">
-          <div className="flex items-center justify-between text-xs text-neutral-500">
-            <span>
-              Files included ({payload.files.length})
-            </span>
-            <span>Total size: {formatBytes(totalBytes)}</span>
+        {payload.files.length > 0 ? (
+          <div className="border-t border-neutral-100 pt-4 space-y-2">
+            <div className="flex items-center justify-between text-xs text-neutral-500">
+              <span>
+                Files included ({payload.files.length})
+              </span>
+              <span>Total size: {formatBytes(totalBytes)}</span>
+            </div>
+            <div className="bg-neutral-50/80 rounded-lg p-3 divide-y divide-neutral-200/60 max-h-40 overflow-y-auto">
+              {payload.files.map((file) => (
+                <div key={file.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
+                  <span className="font-medium text-neutral-800 truncate pr-4 flex items-center gap-2">
+                    <FileText className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                    {file.filename}
+                  </span>
+                  <span className="text-neutral-500 shrink-0">{formatBytes(file.sizeBytes)}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-neutral-600">
+              Official expiry scheduled for: <strong>{formatDate(payload.expiresAt)}</strong>
+            </p>
           </div>
-          <div className="bg-neutral-50/80 rounded-lg p-3 divide-y divide-neutral-200/60 max-h-40 overflow-y-auto">
-            {payload.files.map((file) => (
-              <div key={file.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
-                <span className="font-medium text-neutral-800 truncate pr-4 flex items-center gap-2">
-                  <FileText className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                  {file.filename}
-                </span>
-                <span className="text-neutral-500 shrink-0">{formatBytes(file.sizeBytes)}</span>
-              </div>
-            ))}
+        ) : (
+          <div className="border-t border-neutral-100 pt-3">
+            <p className="text-[11px] text-neutral-600">
+              Official expiry scheduled for: <strong>{formatDate(payload.expiresAt)}</strong>
+            </p>
           </div>
-          <p className="text-[11px] text-neutral-600">
-            Official expiry scheduled for: <strong>{formatDate(payload.expiresAt)}</strong>
-          </p>
-        </div>
+        )}
       </div>
 
       {/* Private Creator Management & Early Deletion Box */}

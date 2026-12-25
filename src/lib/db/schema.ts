@@ -10,6 +10,7 @@ export const rooms = pgTable(
     status: text("status", { enum: ["pending", "active", "expired", "deleted"] })
       .notNull()
       .default("pending"),
+    textContent: text("text_content"),
     totalBytes: bigint("total_bytes", { mode: "number" }).notNull().default(0),
     fileCount: integer("file_count").notNull().default(0),
     durationSeconds: integer("duration_seconds").notNull().default(86400),

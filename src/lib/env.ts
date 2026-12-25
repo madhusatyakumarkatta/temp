@@ -1,6 +1,9 @@
 import "server-only";
 import { z } from "zod";
 
+const DEV_HASH_SECRET = "temp-dev-hash-secret-minimum-32-chars-long-string!";
+const DEV_CLEANUP_SECRET = "temp-cleanup-dev-key";
+
 const envSchema = z.object({
   DATABASE_URL: z.string().optional(),
   STORAGE_DRIVER: z.enum(["supabase", "local"]).default("local"),
@@ -9,11 +12,11 @@ const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
-  SUPABASE_STORAGE_BUCKET: z.string().default("doingdrop-files"),
+  SUPABASE_STORAGE_BUCKET: z.string().default("temp-files"),
 
   // Secrets & Hashes (strict in production, safe defaults for offline local tests)
-  HASH_SECRET: z.string().min(16).default("doingdrop-dev-hash-secret-minimum-32-chars-long!"),
-  CLEANUP_SECRET: z.string().min(8).default("doingdrop-cleanup-dev-key"),
+  HASH_SECRET: z.string().min(16).default(DEV_HASH_SECRET),
+  CLEANUP_SECRET: z.string().min(8).default(DEV_CLEANUP_SECRET),
 
   // Application limits
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
@@ -40,7 +43,7 @@ try {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    SUPABASE_STORAGE_BUCKET: process.env.SUPABASE_STORAGE_BUCKET || "doingdrop-files",
+    SUPABASE_STORAGE_BUCKET: process.env.SUPABASE_STORAGE_BUCKET || "temp-files",
     HASH_SECRET: process.env.HASH_SECRET,
     CLEANUP_SECRET: process.env.CLEANUP_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
@@ -52,9 +55,20 @@ try {
     MIN_EXPIRY_SECONDS: process.env.MIN_EXPIRY_SECONDS,
   });
 
-  if (process.env.NODE_ENV === "production") {
-    if (parsedEnv.HASH_SECRET === "doingdrop-dev-hash-secret-minimum-32-chars-long!") {
-      console.warn("WARNING: HASH_SECRET is using the development fallback. Set a unique random 32-byte secret in production!");
+  const isProdRuntime =
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build";
+
+  if (isProdRuntime) {
+    if (!process.env.HASH_SECRET || parsedEnv.HASH_SECRET === DEV_HASH_SECRET) {
+      throw new Error(
+        "FATAL: HASH_SECRET must be set to a unique random secret (min 16 chars) in production."
+      );
+    }
+    if (!process.env.CLEANUP_SECRET || parsedEnv.CLEANUP_SECRET === DEV_CLEANUP_SECRET) {
+      throw new Error(
+        "FATAL: CLEANUP_SECRET must be set to a unique random secret in production."
+      );
     }
   }
 } catch (error) {

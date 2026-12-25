@@ -29,17 +29,17 @@ export default function HomePage() {
           <div className="text-center space-y-4">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-800 text-xs font-medium">
               <span className="w-2 h-2 rounded-full bg-neutral-900 animate-pulse" />
-              Privacy-First Ephemeral Sharing
+              Privacy-First Online Clipboard
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
-              Your files. Your timer. <br className="hidden sm:inline" />
+              Your clipboard. Your timer. <br className="hidden sm:inline" />
               No account.
             </h1>
 
             <p className="text-sm sm:text-base text-neutral-600 max-w-lg mx-auto leading-relaxed">
-              Choose when access ends. We&apos;ll handle the cleanup. Files become inaccessible
-              at expiry and are automatically wiped from cloud storage.
+              Paste text, drop files, or both — share via link or 8-character code. Everything
+              expires automatically and is wiped from storage.
             </p>
           </div>
         )}

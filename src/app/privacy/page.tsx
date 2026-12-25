@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Shield, Clock, HardDrive, Trash2, ArrowLeft, Lock } from "lucide-react";
 
 export const metadata = {
-  title: "Privacy & Deletion Policy — doingdrop",
+  title: "Privacy & Deletion Policy — temp",
   description:
-    "How doingdrop handles file retention, cryptographic access, Supabase Storage isolation, automatic deletion, and infrastructure boundaries.",
+    "How temp handles file retention, cryptographic access, Supabase Storage isolation, automatic deletion, and infrastructure boundaries.",
 };
 
 export default function PrivacyPage() {
@@ -17,7 +17,7 @@ export default function PrivacyPage() {
             href="/"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors mb-4"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to doingdrop
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to temp
           </Link>
           <h1 className="text-3xl font-extrabold text-neutral-950 tracking-tight">
             Privacy & Deletion Policy
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
               Core Principle: Collect Less. Store Temporarily. Delete Reliably.
             </h2>
             <p className="mt-1 text-neutral-600 text-xs sm:text-sm">
-              doingdrop is designed from the ground up for minimal data footprint. There are no user
+              temp is designed from the ground up for minimal data footprint. There are no user
               accounts, no tracking pixels, no advertising networks, and no permanent storage.
             </p>
           </div>
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
               4. Private Supabase Cloud Storage
             </h3>
             <p className="text-neutral-600 text-xs">
-              Files are stored in private Supabase Storage buckets (<code>doingdrop-files</code>) with all public read and write access permanently disabled.
+              Files are stored in private Supabase Storage buckets (<code>temp-files</code>) with all public read and write access permanently disabled.
               Transfers happen over TLS 1.3 using narrowly scoped, short-lived signed URLs generated on demand. No file is accessible through predictable, permanent, or guessable public paths.
             </p>
           </div>
@@ -114,7 +114,7 @@ export default function PrivacyPage() {
             </h3>
             <p className="text-neutral-600 text-xs leading-relaxed">
               We do not make irresponsible marketing claims like &ldquo;zero trace&rdquo; or &ldquo;impossible to hack.&rdquo;
-              While doingdrop permanently purges your files and records from active Supabase Storage and databases upon expiry, cloud infrastructure providers
+              While temp permanently purges your files and records from active Supabase Storage and databases upon expiry, cloud infrastructure providers
               (such as Supabase, AWS, or Vercel) maintain short-term network edge logs and disaster-recovery backup snapshots according to their standard enterprise lifecycle policies.
             </p>
           </div>

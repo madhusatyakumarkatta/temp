@@ -17,11 +17,9 @@ export function generateShareToken(): string {
  * 31^8 = ~852 billion combinations, with strict 5-attempt rate-limiting.
  */
 export function generateAccessCode(): string {
-  const bytes = crypto.randomBytes(8);
   let code = "";
   for (let i = 0; i < 8; i++) {
-    const index = bytes[i] % CODE_ALPHABET.length;
-    code += CODE_ALPHABET[index];
+    code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
   }
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
@@ -115,5 +113,45 @@ export function verifyEphemeralToken(token: string): { valid: boolean; roomId?: 
   } catch {
     return { valid: false };
   }
+}
+
+/**
+ * Create a short-lived HMAC signature for local storage upload/download URLs.
+ */
+export function signStorageAction(
+  action: "upload" | "download",
+  key: string,
+  expiresInSeconds: number
+): { exp: number; sig: string } {
+  const ttl = Math.max(10, Math.min(Math.floor(expiresInSeconds), 3600));
+  const exp = Math.floor(Date.now() / 1000) + ttl;
+  const sig = crypto
+    .createHmac("sha256", env.HASH_SECRET)
+    .update(`storage:${action}:${key}:${exp}`)
+    .digest("hex");
+  return { exp, sig };
+}
+
+/**
+ * Verify a short-lived HMAC signature for local storage upload/download URLs.
+ */
+export function verifyStorageAction(
+  action: "upload" | "download",
+  key: string,
+  expStr: string | null,
+  sig: string | null
+): boolean {
+  if (!expStr || !sig || !/^\d+$/.test(expStr)) {
+    return false;
+  }
+  const exp = parseInt(expStr, 10);
+  if (isNaN(exp) || Math.floor(Date.now() / 1000) > exp) {
+    return false;
+  }
+  const expectedSig = crypto
+    .createHmac("sha256", env.HASH_SECRET)
+    .update(`storage:${action}:${key}:${exp}`)
+    .digest("hex");
+  return timingSafeMatch(sig, expectedSig);
 }
 

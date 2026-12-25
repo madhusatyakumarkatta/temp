@@ -1,5 +1,5 @@
 -- ==============================================================================
--- doingdrop — Supabase Database Migration & Row-Level Security (RLS)
+-- temp — Supabase Database Migration & Row-Level Security (RLS)
 -- ==============================================================================
 
 -- 1. Create Rooms Table
@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   access_code_hash TEXT NOT NULL,
   management_token_hash TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'expired', 'deleted')),
+  text_content TEXT,
   total_bytes BIGINT NOT NULL DEFAULT 0,
   file_count INTEGER NOT NULL DEFAULT 0,
   duration_seconds INTEGER NOT NULL DEFAULT 86400,
@@ -16,6 +17,9 @@ CREATE TABLE IF NOT EXISTS rooms (
   expires_at TIMESTAMPTZ NOT NULL,
   deleted_at TIMESTAMPTZ
 );
+
+-- Ensure column exists when re-running migration on an older database
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS text_content TEXT;
 
 -- 2. Create Files Table
 CREATE TABLE IF NOT EXISTS files (
@@ -68,7 +72,7 @@ ALTER TABLE cleanup_jobs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service role full access on rooms" ON rooms;
 DROP POLICY IF EXISTS "Service role full access on files" ON files;
 DROP POLICY IF EXISTS "Service role full access on cleanup_jobs" ON cleanup_jobs;
-DROP POLICY IF EXISTS "Service role full access to doingdrop-files" ON storage.objects;
+DROP POLICY IF EXISTS "Service role full access to temp-files" ON storage.objects;
 
 -- Service role full access policies
 CREATE POLICY "Service role full access on rooms"
@@ -95,15 +99,15 @@ CREATE POLICY "Service role full access on cleanup_jobs"
 -- ==============================================================================
 -- 6. Supabase Storage Bucket Configuration
 -- ==============================================================================
--- Private bucket for doingdrop file storage with public access disabled.
+-- Private bucket for temp file storage with public access disabled.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('doingdrop-files', 'doingdrop-files', false, 104857600, NULL)
+VALUES ('temp-files', 'temp-files', false, 104857600, NULL)
 ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 104857600;
 
 -- Storage RLS: Ensure only authenticated service role can access the bucket
-CREATE POLICY "Service role full access to doingdrop-files"
+CREATE POLICY "Service role full access to temp-files"
   ON storage.objects
   FOR ALL
   TO service_role
-  USING (bucket_id = 'doingdrop-files')
-  WITH CHECK (bucket_id = 'doingdrop-files');
+  USING (bucket_id = 'temp-files')
+  WITH CHECK (bucket_id = 'temp-files');

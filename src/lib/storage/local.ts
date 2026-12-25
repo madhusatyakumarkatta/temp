@@ -1,35 +1,55 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { StorageDriver, UploadTarget } from "./types";
-import { env } from "../env";
+import { signStorageAction } from "../crypto";
+
+export const LOCAL_STORAGE_DIR = path.resolve(process.cwd(), ".storage_data");
+
+export function isValidLocalStorageKey(key: string): boolean {
+  if (!key || key.length > 512) return false;
+  if (!key.startsWith("drops/")) return false;
+  if (key.includes("\0") || key.includes("\\") || key.includes("..")) return false;
+  return true;
+}
+
+export function resolveLocalStoragePath(key: string): string {
+  if (!isValidLocalStorageKey(key)) {
+    throw new Error("Invalid storage key.");
+  }
+  // Hash key to a fixed-length hex filename to prevent collisions and path traversal
+  const hashedName = crypto.createHash("sha256").update(key).digest("hex");
+  const resolved = path.resolve(LOCAL_STORAGE_DIR, hashedName);
+  if (!resolved.startsWith(LOCAL_STORAGE_DIR + path.sep)) {
+    throw new Error("Resolved storage path escapes storage root.");
+  }
+  return resolved;
+}
 
 export class LocalStorageDriver implements StorageDriver {
   private baseDir: string;
 
   constructor() {
-    this.baseDir = path.join(process.cwd(), ".storage_data");
+    this.baseDir = LOCAL_STORAGE_DIR;
     if (!fs.existsSync(this.baseDir)) {
       fs.mkdirSync(this.baseDir, { recursive: true });
     }
-  }
-
-  private getFilePath(key: string): string {
-    // Prevent any directory traversal in keys
-    const safeKey = key.replace(/[^a-zA-Z0-9_\-\.]/g, "_");
-    return path.join(this.baseDir, safeKey);
   }
 
   async createUploadUrl(
     key: string,
     contentType: string,
     _sizeBytes: number,
-    _expiresInSeconds: number = 900
+    expiresInSeconds: number = 900
   ): Promise<UploadTarget> {
+    if (!isValidLocalStorageKey(key)) {
+      throw new Error("Invalid storage key.");
+    }
     const encodedKey = encodeURIComponent(key);
-    const baseUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+    const { exp, sig } = signStorageAction("upload", key, expiresInSeconds);
 
     return {
-      uploadUrl: `${baseUrl}/api/storage/upload/${encodedKey}`,
+      uploadUrl: `/api/storage/upload/${encodedKey}?exp=${exp}&sig=${sig}`,
       storageKey: key,
       method: "PUT",
       headers: {
@@ -41,21 +61,25 @@ export class LocalStorageDriver implements StorageDriver {
   async createDownloadUrl(
     key: string,
     filename: string,
-    _maxExpiresInSeconds: number
+    maxExpiresInSeconds: number
   ): Promise<string> {
+    if (!isValidLocalStorageKey(key)) {
+      throw new Error("Invalid storage key.");
+    }
+    const effectiveExpiry = Math.max(10, Math.min(maxExpiresInSeconds, 300));
     const encodedKey = encodeURIComponent(key);
     const encodedName = encodeURIComponent(filename);
-    const baseUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+    const { exp, sig } = signStorageAction("download", key, effectiveExpiry);
 
-    return `${baseUrl}/api/storage/file/${encodedKey}?name=${encodedName}`;
+    return `/api/storage/file/${encodedKey}?name=${encodedName}&exp=${exp}&sig=${sig}`;
   }
 
   async verifyObject(
     key: string,
     expectedSize?: number
   ): Promise<{ exists: boolean; sizeBytes?: number }> {
-    const filePath = this.getFilePath(key);
     try {
+      const filePath = resolveLocalStoragePath(key);
       const stat = await fs.promises.stat(filePath);
       if (expectedSize !== undefined && stat.size !== expectedSize) {
         return { exists: false, sizeBytes: stat.size };
@@ -71,8 +95,8 @@ export class LocalStorageDriver implements StorageDriver {
     const failed: string[] = [];
 
     for (const key of keys) {
-      const filePath = this.getFilePath(key);
       try {
+        const filePath = resolveLocalStoragePath(key);
         if (fs.existsSync(filePath)) {
           await fs.promises.unlink(filePath);
         }
@@ -87,12 +111,12 @@ export class LocalStorageDriver implements StorageDriver {
   }
 
   async getFileBuffer(key: string): Promise<Buffer> {
-    const filePath = this.getFilePath(key);
+    const filePath = resolveLocalStoragePath(key);
     return fs.promises.readFile(filePath);
   }
 
   async saveFile(key: string, buffer: Buffer): Promise<void> {
-    const filePath = this.getFilePath(key);
+    const filePath = resolveLocalStoragePath(key);
     await fs.promises.writeFile(filePath, buffer);
   }
 }

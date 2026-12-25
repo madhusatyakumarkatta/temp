@@ -3,12 +3,22 @@ import { getDb } from "@/lib/db";
 import { rooms, files } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { hashToken } from "@/lib/crypto";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`room_read:${ip}`, 60, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait a minute." },
+        { status: 429 }
+      );
+    }
+
     const { id: token } = await params;
     if (!token) {
       return NextResponse.json({ error: "Share token is required." }, { status: 400 });
@@ -58,6 +68,8 @@ export async function GET(
       id: room.id,
       expiresAt: room.expiresAt.toISOString(),
       remainingSeconds,
+      textContent: room.textContent ?? null,
+      hasText: Boolean(room.textContent),
       totalBytes: room.totalBytes,
       fileCount: roomFiles.length,
       files: roomFiles,

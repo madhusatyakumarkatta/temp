@@ -153,14 +153,15 @@ export function checkRateLimit(
  * Extract client IP address safely from Request headers
  */
 export function getClientIp(req: Request): string {
+  // Prefer Cloudflare's verified edge header so spoofed X-Forwarded-For cannot bypass rate limits.
+  const cfConnectingIp = req.headers.get("cf-connecting-ip");
+  if (cfConnectingIp) return cfConnectingIp.trim();
+  const realIp = req.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
   const xForwardedFor = req.headers.get("x-forwarded-for");
   if (xForwardedFor) {
     const ips = xForwardedFor.split(",").map((ip) => ip.trim());
     if (ips[0]) return ips[0];
   }
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
-  const cfConnectingIp = req.headers.get("cf-connecting-ip");
-  if (cfConnectingIp) return cfConnectingIp.trim();
   return "127.0.0.1";
 }

@@ -1,9 +1,9 @@
-# doingdrop — Privacy-First Temporary File Sharing Platform
+# temp — Privacy-First Online Clipboard & File Sharing
 
 > **"Upload. Share. Expire."**  
 > *Collect less. Store temporarily. Delete reliably.*
 
-doingdrop is a production-oriented, anonymous web application built on **Supabase** for temporary, privacy-first file sharing. Users can share files securely via unique URLs or access codes without accounts, logins, or tracking. When a drop reaches its server-enforced expiration time, access is instantly revoked, and files are permanently purged from Supabase Storage and PostgreSQL.
+temp is a production-oriented, anonymous web application built on **Supabase** for temporary, privacy-first file sharing. Users can share files securely via unique URLs or access codes without accounts, logins, or tracking. When a drop reaches its server-enforced expiration time, access is instantly revoked, and files are permanently purged from Supabase Storage and PostgreSQL.
 
 ---
 
@@ -14,7 +14,7 @@ doingdrop is a production-oriented, anonymous web application built on **Supabas
 | **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS | Minimalist, responsive UI |
 | **Hosting** | Vercel | Edge routing and serverless execution |
 | **Database** | Supabase PostgreSQL with Row-Level Security (RLS) | High-speed, encrypted relational storage |
-| **Object Storage** | Supabase Storage (`doingdrop-files` private bucket) | Direct signed upload & download transfers |
+| **Object Storage** | Supabase Storage (`temp-files` private bucket) | Direct signed upload & download transfers |
 | **ORM** | Drizzle ORM | Type-safe PostgreSQL queries |
 | **Local Fallback** | PGlite (WebAssembly Postgres) & LocalStorageDriver | Zero-config offline development & testing |
 | **Validation** | Zod | Request & duration limit enforcement |
@@ -32,7 +32,7 @@ doingdrop is a production-oriented, anonymous web application built on **Supabas
    - Presets: 10 minutes, 1 hour, 6 hours, 24 hours (default), 3 days, 7 days, or permitted custom duration (5 min to 7 days).
    - Validated strictly on the server; expiry is computed in UTC when the upload finalizes.
 3. **Private Supabase Storage**:
-   - Private bucket (`doingdrop-files`) with all public read/write access disabled.
+   - Private bucket (`temp-files`) with all public read/write access disabled.
    - Uploads use server-generated signed upload URLs.
    - Downloads use short-lived signed URLs strictly bounded by remaining drop lifetime ($\le 300\text{s}$).
 4. **Row-Level Security (RLS)**:
@@ -51,7 +51,7 @@ doingdrop is a production-oriented, anonymous web application built on **Supabas
 8. **Automated Cleanup Worker**:
    - Identifies expired drops and abandoned upload sessions ($>1\text{h}$).
    - Immediately revokes access (HTTP 410 Gone).
-   - Issues physical delete commands to the Supabase Storage API (`supabase.storage.from('doingdrop-files').remove(keys)`).
+   - Issues physical delete commands to the Supabase Storage API (`supabase.storage.from('temp-files').remove(keys)`).
    - Removes database records and token hashes.
    - Retries transient failures with bounded exponential backoff ($2^{\text{attempts}}$ minutes).
 
@@ -59,12 +59,12 @@ doingdrop is a production-oriented, anonymous web application built on **Supabas
 
 ## Quickstart (Local Development)
 
-doingdrop includes zero-config local storage and in-process WebAssembly PostgreSQL drivers so that it runs immediately without external cloud accounts.
+temp includes zero-config local storage and in-process WebAssembly PostgreSQL drivers so that it runs immediately without external cloud accounts.
 
 ### 1. Installation
 ```bash
-git clone <repo-url> doingdrop
-cd doingdrop
+git clone <repo-url> temp
+cd temp
 npm install
 ```
 
@@ -92,15 +92,15 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### 1. Create a Supabase Project
 1. Log into your [Supabase Dashboard](https://supabase.com/dashboard) and click **New project**.
-2. Select an organization, name your project (e.g. `doingdrop`), set a secure database password, and choose a region.
+2. Select an organization, name your project (e.g. `temp`), set a secure database password, and choose a region.
 
 ### 2. Run Database Migrations & RLS
 1. In the Supabase Dashboard, navigate to the **SQL Editor**.
-2. Open the file [`supabase/migrations/20261023_doingdrop_init.sql`](supabase/migrations/20261023_doingdrop_init.sql) from this repository.
+2. Open the file [`supabase/migrations/20261023_temp_init.sql`](supabase/migrations/20261023_temp_init.sql) from this repository.
 3. Paste the contents into the SQL Editor and click **Run**.
    - This creates `rooms`, `files`, and `cleanup_jobs` tables.
    - Enables Row-Level Security (RLS) on all tables with explicit deny for public/anon access.
-   - Configures the private `doingdrop-files` storage bucket.
+   - Configures the private `temp-files` storage bucket.
 
 ### 3. Configure Environment Variables
 In your Supabase Dashboard:
@@ -123,12 +123,12 @@ In your Supabase Dashboard:
 1. Push your repository to GitHub or GitLab.
 2. In [Vercel](https://vercel.com), click **Add New > Project** and import your repository.
 3. In **Environment Variables**, configure:
-   - `NEXT_PUBLIC_APP_URL`: Your custom production domain (e.g. `https://doingdrop.com`)
+   - `NEXT_PUBLIC_APP_URL`: Your custom production domain (e.g. `https://your-temp-domain.com`)
    - `STORAGE_DRIVER`: `supabase`
    - `NEXT_PUBLIC_SUPABASE_URL`: `https://your-project.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: `your-anon-key`
    - `SUPABASE_SERVICE_ROLE_KEY`: `your-service-role-key`
-   - `SUPABASE_STORAGE_BUCKET`: `doingdrop-files`
+   - `SUPABASE_STORAGE_BUCKET`: `temp-files`
    - `DATABASE_URL`: `postgresql://postgres:[PASSWORD]@db.[REF].supabase.co:5432/postgres?sslmode=require`
    - `HASH_SECRET`: Your 32+ character pepper secret
    - `CLEANUP_SECRET`: Your cron worker authorization secret
@@ -163,7 +163,7 @@ CREATE EXTENSION IF NOT EXISTS pg_net;
 
 -- Schedule cleanup every 10 minutes
 SELECT cron.schedule(
-  'doingdrop-cleanup',
+  'temp-cleanup',
   '*/10 * * * *',
   $$
   SELECT net.http_post(
@@ -181,11 +181,11 @@ Trigger `POST https://your-domain.com/api/cron/cleanup` every 10 minutes from an
 
 ## Privacy & Infrastructure Boundaries
 
-doingdrop adheres to honest, transparent privacy practices:
+temp adheres to honest, transparent privacy practices:
 - **Zero Profiling**: No cookies, account databases, or persistent identifiers.
 - **Immediate Revocation**: The exact second `now >= expires_at`, all API endpoints return HTTP 410 (Gone).
 - **Physical Destruction**: Storage objects and database rows are purged by the cleanup worker.
-- **Infrastructure Retention**: While doingdrop permanently deletes data from active databases and storage buckets, cloud infrastructure providers (Supabase, AWS, Vercel) maintain routine disaster-recovery backups and network edge logs subject to standard enterprise lifecycles (typically 7–30 days).
+- **Infrastructure Retention**: While temp permanently deletes data from active databases and storage buckets, cloud infrastructure providers (Supabase, AWS, Vercel) maintain routine disaster-recovery backups and network edge logs subject to standard enterprise lifecycles (typically 7–30 days).
 
 ---
 
