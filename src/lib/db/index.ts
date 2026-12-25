@@ -17,14 +17,22 @@ export async function getDb() {
   }
 
   if (env.DATABASE_URL && env.DATABASE_URL.startsWith("postgres")) {
+    const isSupabase = env.DATABASE_URL.includes("supabase.");
     const client = postgres(env.DATABASE_URL, {
       max: 10,
       idle_timeout: 20,
       connect_timeout: 10,
       prepare: false, // Required for Supabase pgbouncer transaction pooler
+      ...(isSupabase ? { ssl: "require" } : {}),
     });
     dbInstance = drizzlePg(client, { schema });
     return dbInstance;
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error(
+      "Missing PostgreSQL connection string on Vercel. Set DATABASE_URL (or link Supabase integration providing POSTGRES_PRISMA_URL / POSTGRES_URL)."
+    );
   }
 
   // Fallback to local in-process PostgreSQL via PGlite
