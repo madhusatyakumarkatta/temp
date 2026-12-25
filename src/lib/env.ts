@@ -30,26 +30,39 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+const cleanEnvValue = (val?: string): string | undefined => {
+  if (!val) return undefined;
+  const trimmed = val.trim().replace(/^["']+|["']+$/g, "");
+  return trimmed.length > 0 ? trimmed : undefined;
+};
+
 let parsedEnv: Env;
 
 try {
+  const rawDbUrl =
+    cleanEnvValue(process.env.DATABASE_URL) ||
+    cleanEnvValue(process.env.POSTGRES_PRISMA_URL) ||
+    cleanEnvValue(process.env.POSTGRES_URL) ||
+    cleanEnvValue(process.env.POSTGRES_URL_NON_POOLING);
+
+  const rawSupabaseUrl =
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL) ||
+    cleanEnvValue(process.env.SUPABASE_URL);
+
+  const rawSupabaseAnonKey =
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ||
+    cleanEnvValue(process.env.SUPABASE_ANON_KEY);
+
   parsedEnv = envSchema.parse({
-    DATABASE_URL:
-      process.env.DATABASE_URL ||
-      process.env.POSTGRES_PRISMA_URL ||
-      process.env.POSTGRES_URL ||
-      process.env.POSTGRES_URL_NON_POOLING,
+    DATABASE_URL: rawDbUrl,
     STORAGE_DRIVER:
-      process.env.STORAGE_DRIVER ||
-      ((process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY
+      cleanEnvValue(process.env.STORAGE_DRIVER) ||
+      (rawSupabaseUrl && cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY)
         ? "supabase"
         : "local"),
-    NEXT_PUBLIC_SUPABASE_URL:
-      process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY:
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY,
-    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    NEXT_PUBLIC_SUPABASE_URL: rawSupabaseUrl,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: rawSupabaseAnonKey,
+    SUPABASE_SERVICE_ROLE_KEY: cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY),
     SUPABASE_STORAGE_BUCKET: process.env.SUPABASE_STORAGE_BUCKET || "temp-files",
     HASH_SECRET: process.env.HASH_SECRET,
     CLEANUP_SECRET: process.env.CLEANUP_SECRET,

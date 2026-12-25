@@ -30,8 +30,21 @@ export async function getDb() {
   }
 
   if (process.env.VERCEL) {
+    const diag = {
+      hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+      hasPostgresPrismaUrl: Boolean(process.env.POSTGRES_PRISMA_URL),
+      hasPostgresUrl: Boolean(process.env.POSTGRES_URL),
+      hasPostgresUrlNonPooling: Boolean(process.env.POSTGRES_URL_NON_POOLING),
+      hasPostgresHost: Boolean(process.env.POSTGRES_HOST),
+      hasSupabaseUrl: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL),
+      envDbStartsWithPostgres: Boolean(env.DATABASE_URL?.startsWith("postgres")),
+      envDbLength: env.DATABASE_URL?.length ?? 0,
+      envKeysMatchingDb: Object.keys(process.env).filter((k) =>
+        /^(DATABASE|POSTGRES|SUPABASE)/i.test(k)
+      ),
+    };
     throw new Error(
-      "Missing PostgreSQL connection string on Vercel. Set DATABASE_URL (or link Supabase integration providing POSTGRES_PRISMA_URL / POSTGRES_URL)."
+      `Missing PostgreSQL connection string on Vercel. Diagnostics: ${JSON.stringify(diag)}`
     );
   }
 
