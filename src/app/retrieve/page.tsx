@@ -2,20 +2,9 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  KeyRound,
-  Download,
-  Archive,
-  Clock,
-  FileText,
-  AlertCircle,
-  ShieldCheck,
-  Loader2,
-  ArrowLeft,
-} from "lucide-react";
+import Link from "next/link";
 import { formatBytes, formatRemainingTime } from "@/lib/format";
 import { ClipboardTextViewer } from "@/components/ClipboardTextViewer";
-import Link from "next/link";
 
 interface DropFile {
   id: string;
@@ -87,7 +76,6 @@ function RetrieveContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
 
-  // Countdown timer
   useEffect(() => {
     if (!data) return;
 
@@ -104,7 +92,6 @@ function RetrieveContent() {
     return () => clearInterval(interval);
   }, [data]);
 
-  // Download individual file using ephemeral readToken
   const handleDownloadFile = async (file: DropFile) => {
     if (!data) return;
     try {
@@ -137,7 +124,6 @@ function RetrieveContent() {
     }
   };
 
-  // Download ZIP
   const handleDownloadZip = async () => {
     if (!data) return;
     try {
@@ -167,162 +153,138 @@ function RetrieveContent() {
   };
 
   return (
-    <div className="flex-1 py-10 sm:py-16 px-4 sm:px-6">
-      <div className="max-w-xl mx-auto space-y-8">
-        {/* Entry form */}
-        <div className="bg-white border border-neutral-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="text-center space-y-2">
-            <div className="w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-800 mx-auto mb-2">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <h1 className="text-2xl font-bold text-neutral-950 tracking-tight">
-              Access with Code
-            </h1>
-            <p className="text-xs sm:text-sm text-neutral-500 max-w-sm mx-auto">
-              Enter the access code provided by the sender to retrieve your files.
-            </p>
+    <div className="flex-1 lab-container pt-4 space-y-6">
+      <div className="space-y-2">
+        <h1
+          className="lab-display-in font-lab-display font-extrabold leading-[0.9] transition-colors duration-500"
+          style={{
+            fontSize: "clamp(48px, 12vw, 120px)",
+            color: "var(--accent)",
+          }}
+        >
+          retrieve
+        </h1>
+        <p className="lab-large max-w-[40ch]">
+          Enter the 8-character code shared with you to unlock clipboard text and files.
+        </p>
+      </div>
+
+      {/* Paired Code Entry + Info */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-[4px]">
+        <form
+          onSubmit={handleSubmit}
+          className="lab-surface-dark lab-card-soft p-6 sm:p-8 flex flex-col justify-between gap-5 min-h-[220px]"
+        >
+          <div className="flex items-center justify-between font-lab-mono text-[12px] text-[var(--card-text)]">
+            <span>/Access Code</span>
+            <span>005 tries / 5m</span>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <input
-                type="text"
-                placeholder="e.g. 7K9P-M2XQ"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                disabled={loading}
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl text-center font-mono text-lg font-bold tracking-widest text-neutral-900 uppercase focus:outline-hidden focus:border-neutral-900 transition-colors"
-              />
-            </div>
+          <input
+            id="retrieve-access-code"
+            name="accessCode"
+            type="text"
+            placeholder="7K9P-M2XQ"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            disabled={loading}
+            className="w-full h-[52px] px-4 rounded-[8px] bg-[var(--card-inner)] text-[var(--card-fg)] placeholder:text-[var(--placeholder-dark)] font-lab-mono text-[20px] tracking-[0.16em] text-center uppercase focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+          />
 
-            {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2.5 text-xs text-red-700">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-                <span>{error}</span>
-              </div>
-            )}
-
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/" className="lab-btn lab-btn-sm lab-btn-outline text-[var(--card-text)]">
+              /Home
+            </Link>
             <button
               type="submit"
               disabled={loading || !code.trim()}
-              className="w-full py-3 bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="lab-btn lab-btn-pill lab-btn-accent"
             >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Verifying Code...
-                </>
-              ) : (
-                "Unlock Drop Files"
-              )}
+              {loading ? "Verifying..." : "/Unlock"}
             </button>
-          </form>
+          </div>
+        </form>
 
-          <p className="text-[11px] text-center text-neutral-400">
-            Rate-limited to 5 verification attempts per 5 minutes to prevent brute-force attacks.
+        <div className="lab-surface-paper lab-card-strong p-7 sm:p-8 flex flex-col justify-between gap-5 min-h-[220px]">
+          <div className="font-lab-mono text-[12px]">/Note</div>
+          <p className="font-lab-sans font-medium text-[20px] leading-[26px]">
+            Codes stop working the exact second the timer expires.
+          </p>
+          <p className="font-lab-mono text-[12px] leading-[20px] opacity-80">
+            Rate-limited to 5 attempts per 5 minutes to block brute-force guessing.
           </p>
         </div>
+      </div>
 
-        {/* Retrieved Files section */}
-        {data && (
-          <div className="space-y-4 animate-in fade-in duration-300">
-            <div className="bg-white border border-neutral-200 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-medium mb-1">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600" /> Authorized
-                  </div>
-                  <h3 className="text-lg font-bold text-neutral-950">
-                    {data.textContent && data.files.length > 0
-                      ? `Clipboard + ${data.files.length} file${data.files.length === 1 ? "" : "s"} ready`
-                      : data.textContent
-                        ? "Clipboard text ready"
-                        : `${data.files.length} file${data.files.length === 1 ? "" : "s"} ready`}
-                  </h3>
-                  <p className="text-xs text-neutral-400">Total {formatBytes(data.totalBytes)}</p>
-                </div>
+      {error && (
+        <div className="lab-card-soft bg-[var(--danger)] text-[var(--danger-fg)] px-5 py-3 font-lab-mono text-[13px]">
+          ! {error}
+        </div>
+      )}
 
-                <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-neutral-400 block">
-                    Expires In
-                  </span>
-                  <span className="text-sm font-mono font-bold text-neutral-900 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                    {formatRemainingTime(remainingSeconds)}
-                  </span>
-                </div>
+      {/* Unlocked Content */}
+      {data && (
+        <div className="space-y-[4px]">
+          <div className="lab-surface-yellow lab-card-soft px-5 py-3 flex flex-wrap items-center justify-between gap-2 font-lab-mono text-[13px]">
+            <span>
+              ● Authorized ·{" "}
+              {data.textContent && data.files.length > 0
+                ? `clipboard + ${data.files.length} file${data.files.length === 1 ? "" : "s"}`
+                : data.textContent
+                  ? "clipboard text"
+                  : `${data.files.length} file${data.files.length === 1 ? "" : "s"}`}{" "}
+              · {formatBytes(data.totalBytes)}
+            </span>
+            <span className="tabular-nums">{formatRemainingTime(remainingSeconds)}</span>
+          </div>
+
+          {data.textContent && (
+            <ClipboardTextViewer text={data.textContent} maxHeightClass="max-h-72" />
+          )}
+
+          {data.files.length > 0 && (
+            <div className="lab-surface-paper lab-card-soft p-5 sm:p-6 space-y-4 font-lab-mono">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px]">
+                  /Files ({String(data.files.length).padStart(3, "0")})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDownloadZip}
+                  disabled={isZipping}
+                  className="lab-btn lab-btn-sm lab-btn-pill lab-btn-dark"
+                >
+                  {isZipping ? "Zipping..." : "/Download ZIP"}
+                </button>
               </div>
 
-              {data.textContent && (
-                <ClipboardTextViewer
-                  text={data.textContent}
-                  maxHeightClass="max-h-72"
-                />
-              )}
-
-              {data.files.length > 0 && (
-                <>
-                  <div className="flex justify-end">
+              <div className="space-y-[4px]">
+                {data.files.map((file) => (
+                  <div
+                    key={file.id}
+                    className="px-4 py-3 rounded-[8px] bg-[var(--card)] text-[var(--card-text)] flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] truncate">{file.filename}</p>
+                      <p className="text-[11px] opacity-70 tabular-nums">
+                        {formatBytes(file.sizeBytes)}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={handleDownloadZip}
-                      disabled={isZipping}
-                      className="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      onClick={() => handleDownloadFile(file)}
+                      disabled={downloadingId === file.id}
+                      className="lab-btn lab-btn-sm lab-btn-light shrink-0"
                     >
-                      {isZipping ? <Loader2 className="w-3 h-3 animate-spin" /> : <Archive className="w-3 h-3" />}
-                      Download All as ZIP
+                      {downloadingId === file.id ? "..." : "/Get"}
                     </button>
                   </div>
-
-                  <div className="divide-y divide-neutral-100 border border-neutral-100 rounded-xl overflow-hidden">
-                    {data.files.map((file) => (
-                      <div
-                        key={file.id}
-                        className="p-3.5 flex items-center justify-between gap-3 hover:bg-neutral-50"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <FileText className="w-4 h-4 text-neutral-400 shrink-0" />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-medium text-neutral-900 truncate">
-                              {file.filename}
-                            </p>
-                            <p className="text-[10px] text-neutral-400">
-                              {formatBytes(file.sizeBytes)}
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadFile(file)}
-                          disabled={downloadingId === file.id}
-                          className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium rounded-md flex items-center gap-1 cursor-pointer"
-                        >
-                          {downloadingId === file.id ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <Download className="w-3 h-3" />
-                          )}
-                          <span>Download</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-
-        <div className="text-center">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-900 font-medium"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Homepage
-          </Link>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -331,8 +293,8 @@ export default function RetrievePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex-1 flex items-center justify-center p-8">
-          <Loader2 className="w-8 h-8 animate-spin text-neutral-400" />
+        <div className="flex-1 lab-container pt-12 font-lab-mono text-[14px]">
+          Loading...
         </div>
       }
     >

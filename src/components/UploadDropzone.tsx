@@ -1,15 +1,6 @@
 "use client";
 
 import React, { useState, useRef, useCallback } from "react";
-import {
-  UploadCloud,
-  File as FileIcon,
-  X,
-  CheckCircle2,
-  AlertCircle,
-  ClipboardPaste,
-  ClipboardType,
-} from "lucide-react";
 import { formatBytes, MAX_TEXT_LENGTH } from "@/lib/format";
 
 export interface SelectedFileItem {
@@ -128,12 +119,14 @@ export function UploadDropzone({
       }
       const next = textContent ? `${textContent}\n${pasted}` : pasted;
       if (next.length > MAX_TEXT_LENGTH) {
-        setGeneralError(`Clipboard text cannot exceed ${MAX_TEXT_LENGTH.toLocaleString("en-US")} characters.`);
+        setGeneralError(
+          `Clipboard text cannot exceed ${MAX_TEXT_LENGTH.toLocaleString("en-US")} characters.`
+        );
         return;
       }
       setTextContent(next);
     } catch {
-      setGeneralError("Clipboard access denied by browser. Use Ctrl+V / Cmd+V directly in the box.");
+      setGeneralError("Clipboard access blocked by browser. Press Ctrl+V / Cmd+V in the box.");
     }
   };
 
@@ -164,15 +157,13 @@ export function UploadDropzone({
     }
   };
 
-  // Create drop (text-only activates immediately; with files uploads directly to signed URLs)
   const startUpload = async () => {
     if ((!hasText && items.length === 0) || isUploading) return;
     setIsUploading(true);
     setGeneralError(null);
-    setUploadStep("Creating secure drop session...");
+    setUploadStep("Initializing drop session...");
 
     try {
-      // 1. Create upload session via POST /api/rooms
       const initRes = await fetch("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -204,14 +195,14 @@ export function UploadDropzone({
         files: targets,
       } = initData;
 
-      // Text-only drop is already active — no file uploads or /complete needed
       if (!targets || targets.length === 0 || status === "active") {
         onUploadComplete({
           roomId,
           shareToken,
           accessCode,
           managementToken,
-          expiresAt: immediateExpiresAt || new Date(Date.now() + durationSeconds * 1000).toISOString(),
+          expiresAt:
+            immediateExpiresAt || new Date(Date.now() + durationSeconds * 1000).toISOString(),
           durationSeconds,
           textContent: hasText ? textContent : null,
           files: [],
@@ -219,8 +210,7 @@ export function UploadDropzone({
         return;
       }
 
-      // 2. Upload each file directly to its signed URL
-      setUploadStep("Transferring files directly to private storage...");
+      setUploadStep("Uploading files to private storage...");
 
       for (let idx = 0; idx < targets.length; idx++) {
         const target = targets[idx];
@@ -270,7 +260,6 @@ export function UploadDropzone({
         });
       }
 
-      // 3. Finalize and verify uploads via POST /api/rooms/:id/complete
       setUploadStep("Verifying uploads and activating drop...");
 
       const completeRes = await fetch(`/api/rooms/${roomId}/complete`, {
@@ -309,195 +298,203 @@ export function UploadDropzone({
     }
   };
 
+  const overallProgress =
+    items.length > 0
+      ? Math.round(items.reduce((acc, curr) => acc + curr.progress, 0) / items.length)
+      : 0;
+
   const submitLabel =
     hasText && items.length > 0
-      ? `Share Clipboard & ${items.length} File${items.length === 1 ? "" : "s"} (${formatBytes(totalFileBytes)})`
+      ? `/Share Text + ${items.length} File${items.length === 1 ? "" : "s"}`
       : hasText
-        ? "Share Clipboard Text"
-        : `Upload Drop (${formatBytes(totalFileBytes)})`;
+        ? "/Share Clipboard"
+        : `/Upload ${items.length} File${items.length === 1 ? "" : "s"}`;
 
   return (
-    <div className="space-y-4" onPaste={handleContainerPaste}>
-      {/* Clipboard Text Area */}
-      <div className="border border-neutral-200 rounded-2xl bg-white overflow-hidden focus-within:border-neutral-400 transition-colors">
-        <div className="px-4 py-2.5 bg-neutral-50/70 border-b border-neutral-100 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800">
-            <ClipboardType className="w-4 h-4 text-neutral-600" />
-            <span>Clipboard Text</span>
-            <span className="font-normal text-neutral-400">(optional)</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-neutral-400 font-mono">
-              {textContent.length.toLocaleString("en-US")} / {MAX_TEXT_LENGTH.toLocaleString("en-US")}
-            </span>
-            {textContent && !isUploading && (
+    <div className="space-y-[4px]" onPaste={handleContainerPaste}>
+      {/* Paired Swiss grid: Soft (16px) dark text card + Strong (48px) paper file card */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-[4px]">
+        {/* Left: Soft 16px dark card — Clipboard Text */}
+        <div className="lab-surface-dark lab-card-soft p-5 sm:p-6 flex flex-col gap-3 min-h-[300px]">
+          <div className="flex items-center justify-between gap-2 font-lab-mono text-[12px]">
+            <span className="text-[var(--card-fg)]">/Clipboard</span>
+            <div className="flex items-center gap-[4px]">
+              {textContent && !isUploading && (
+                <button
+                  type="button"
+                  onClick={() => setTextContent("")}
+                  className="lab-btn lab-btn-sm lab-btn-outline text-[var(--card-text)]"
+                >
+                  /Clear
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setTextContent("")}
-                className="text-[11px] text-neutral-500 hover:text-neutral-900 px-1.5 py-0.5 rounded hover:bg-neutral-200/70 transition-colors cursor-pointer"
+                onClick={handlePasteButton}
+                disabled={isUploading}
+                className="lab-btn lab-btn-sm lab-btn-light"
               >
-                Clear
+                /Paste
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handlePasteButton}
-              disabled={isUploading}
-              className="px-2.5 py-1 bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <ClipboardPaste className="w-3.5 h-3.5" />
-              Paste
-            </button>
+            </div>
           </div>
-        </div>
 
-        <textarea
-          value={textContent}
-          onChange={(e) => {
-            setGeneralError(null);
-            setTextContent(e.target.value);
-          }}
-          disabled={isUploading}
-          maxLength={MAX_TEXT_LENGTH}
-          rows={5}
-          placeholder="Paste text, notes, links, or code snippets here — or attach files below..."
-          className="w-full p-4 text-xs sm:text-sm font-mono text-neutral-800 placeholder:text-neutral-400 placeholder:font-sans focus:outline-hidden resize-y min-h-[120px] max-h-[360px] bg-white disabled:opacity-70"
-        />
-      </div>
+          <textarea
+            id="clipboard-text"
+            name="clipboardText"
+            value={textContent}
+            onChange={(e) => {
+              setGeneralError(null);
+              setTextContent(e.target.value);
+            }}
+            disabled={isUploading}
+            maxLength={MAX_TEXT_LENGTH}
+            placeholder="Paste text, notes, links, or code here..."
+            className="lab-scroll flex-1 w-full p-3 rounded-[8px] bg-[var(--card-inner)] text-[var(--card-text)] placeholder:text-[var(--placeholder-dark)] font-lab-mono text-[13px] leading-[22px] resize-none focus:outline-none disabled:opacity-60 min-h-[180px]"
+          />
 
-      {/* Drop area */}
-      <div
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => !isUploading && fileInputRef.current?.click()}
-        className={`relative border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center transition-all ${
-          isDragging
-            ? "border-neutral-900 bg-neutral-100/70 scale-[0.99]"
-            : "border-neutral-300 hover:border-neutral-400 bg-white"
-        } ${isUploading ? "pointer-events-none opacity-80" : "cursor-pointer"}`}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files && e.target.files.length > 0) {
-              handleFilesAdded(e.target.files);
-            }
-          }}
-        />
-
-        <div className="mx-auto w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-700 mb-3 shadow-2xs">
-          <UploadCloud className="w-5 h-5" />
-        </div>
-
-        <h3 className="text-sm sm:text-base font-semibold text-neutral-900 mb-1">
-          Attach files (optional) — drop, paste, or <span className="underline underline-offset-4">browse</span>
-        </h3>
-        <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-          Up to {maxFilesCount} files, {maxSingleSizeMb}MB per file, {maxTotalSizeMb}MB total.
-        </p>
-      </div>
-
-      {generalError && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2.5 text-xs text-red-700">
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-          <span>{generalError}</span>
-        </div>
-      )}
-
-      {/* Selected files list */}
-      {items.length > 0 && (
-        <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-3">
-          <div className="flex items-center justify-between text-xs text-neutral-500 border-b border-neutral-100 pb-2">
-            <span className="font-medium text-neutral-800">
-              Selected Files ({items.length})
-            </span>
+          <div className="flex items-center justify-between font-lab-mono text-[12px] text-[var(--card-text)] opacity-80 tabular-nums">
+            <span>{hasText ? "Ready to share" : "Optional"}</span>
             <span>
-              {formatBytes(totalFileBytes)} / {maxTotalSizeMb}MB
+              {textContent.length.toLocaleString("en-US")} /{" "}
+              {MAX_TEXT_LENGTH.toLocaleString("en-US")}
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Strong 48px light tile — File Drop */}
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onClick={() => !isUploading && fileInputRef.current?.click()}
+          className={`lab-card-strong p-7 flex flex-col justify-between min-h-[300px] transition-all ${
+            isDragging
+              ? "lab-surface-accent"
+              : "lab-surface-paper"
+          } ${isUploading ? "pointer-events-none opacity-85" : "cursor-pointer"}`}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0) {
+                handleFilesAdded(e.target.files);
+              }
+            }}
+          />
+
+          <div className="flex items-start justify-between gap-2 font-lab-mono text-[12px]">
+            <span>/Files</span>
+            <span className="tabular-nums">
+              {String(items.length).padStart(3, "0")} / {String(maxFilesCount).padStart(3, "0")}
             </span>
           </div>
 
-          <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-neutral-100">
-            {items.map((item) => (
-              <div key={item.id} className="pt-2 first:pt-0 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-7 h-7 rounded bg-neutral-100 flex items-center justify-center text-neutral-500 shrink-0">
-                    <FileIcon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-neutral-800 truncate">{item.name}</p>
-                    <p className="text-[11px] text-neutral-400">{formatBytes(item.size)}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {item.status === "uploading" && (
-                    <span className="text-[11px] font-mono text-neutral-600">
-                      {item.progress}%
-                    </span>
-                  )}
-                  {item.status === "done" && (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  )}
+          {items.length === 0 ? (
+            <div className="py-6 space-y-2">
+              <p className="font-lab-sans font-medium text-[22px] leading-[26px] tracking-[-0.005em]">
+                {isDragging ? "Release to attach." : "Drop files, paste screenshots, or browse."}
+              </p>
+              <p className="font-lab-mono text-[12px] leading-[20px] opacity-80">
+                Up to {maxFilesCount} files · {maxSingleSizeMb}MB each · {maxTotalSizeMb}MB total
+              </p>
+            </div>
+          ) : (
+            <div
+              className="lab-scroll my-3 flex-1 max-h-[164px] overflow-y-auto space-y-[4px] pr-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="px-3 py-2 rounded-[8px] bg-[var(--card)] text-[var(--card-text)] flex items-center justify-between gap-2 font-lab-mono text-[12px]"
+                >
+                  <span className="truncate flex-1">{item.name}</span>
+                  <span className="tabular-nums opacity-80 shrink-0">
+                    {item.status === "uploading"
+                      ? `${item.progress}%`
+                      : item.status === "done"
+                        ? "done"
+                        : formatBytes(item.size)}
+                  </span>
                   {!isUploading && (
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeItem(item.id);
-                      }}
-                      className="p-1 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded transition-colors"
-                      title="Remove file"
+                      onClick={() => removeItem(item.id)}
+                      className="text-[var(--accent)] hover:underline cursor-pointer shrink-0 ml-1"
+                      aria-label={`Remove ${item.name}`}
                     >
-                      <X className="w-3.5 h-3.5" />
+                      ×
                     </button>
                   )}
                 </div>
-              </div>
-            ))}
-          </div>
-
-          {isUploading && (
-            <div className="pt-2 space-y-1.5 border-t border-neutral-100">
-              <div className="flex items-center justify-between text-xs text-neutral-600">
-                <span>{uploadStep}</span>
-              </div>
-              <div className="w-full bg-neutral-100 rounded-full h-1.5 overflow-hidden">
-                <div
-                  className="bg-neutral-900 h-1.5 rounded-full transition-all duration-300"
-                  style={{
-                    width: `${
-                      items.reduce((acc, curr) => acc + curr.progress, 0) /
-                      (items.length || 1)
-                    }%`,
-                  }}
-                />
-              </div>
+              ))}
             </div>
           )}
+
+          {/* Concentric pill button matching the 48px outer corner */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-lab-mono text-[12px] tabular-nums opacity-80">
+              {items.length > 0 ? formatBytes(totalFileBytes) : "Optional"}
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+              className={`lab-btn lab-btn-pill ${
+                isDragging ? "lab-btn-light" : "lab-btn-dark"
+              }`}
+            >
+              /Browse
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Error banner */}
+      {generalError && (
+        <div className="lab-card-soft bg-[var(--danger)] text-[var(--danger-fg)] px-5 py-3 font-lab-mono text-[13px] leading-[20px]">
+          ! {generalError}
         </div>
       )}
 
-      {/* Submit Action */}
+      {/* Active upload conic gradient ring */}
+      {isUploading && (
+        <div className="lab-ring">
+          <div className="lab-ring-inner px-5 py-4 flex flex-wrap items-center justify-between gap-3 font-lab-mono text-[13px]">
+            <span>{uploadStep || "Creating drop..."}</span>
+            {items.length > 0 && (
+              <span className="tabular-nums text-[var(--accent)]">
+                {String(overallProgress).padStart(3, "0")}%
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Primary Action Strip */}
       {(hasText || items.length > 0) && !isUploading && (
-        <div className="flex justify-end pt-1">
+        <div className="lab-surface-dark lab-card-soft px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="font-lab-mono text-[12px] text-[var(--card-text)] tabular-nums">
+            {hasText && items.length > 0
+              ? `Clipboard (${textContent.length.toLocaleString("en-US")} chars) + ${items.length} file${items.length === 1 ? "" : "s"} (${formatBytes(totalFileBytes)})`
+              : hasText
+                ? `Clipboard (${textContent.length.toLocaleString("en-US")} chars)`
+                : `${items.length} file${items.length === 1 ? "" : "s"} (${formatBytes(totalFileBytes)})`}
+          </span>
+
           <button
             type="button"
             onClick={startUpload}
-            className="w-full sm:w-auto px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
+            className="lab-btn lab-btn-pill lab-btn-accent"
           >
             {submitLabel}
           </button>
-        </div>
-      )}
-
-      {isUploading && items.length === 0 && (
-        <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-600 text-center">
-          {uploadStep || "Creating drop..."}
         </div>
       )}
     </div>

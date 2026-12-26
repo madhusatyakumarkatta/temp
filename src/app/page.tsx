@@ -4,8 +4,26 @@ import React, { useState } from "react";
 import { ExpirySelector } from "@/components/ExpirySelector";
 import { UploadDropzone, UploadCompletePayload } from "@/components/UploadDropzone";
 import { ShareConfirmation } from "@/components/ShareConfirmation";
-import { Shield, Clock, Flame, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
+
+const FAQ_ITEMS = [
+  {
+    q: "Do I need an account or login?",
+    a: "No. temp creates anonymous drops addressed strictly by an unguessable URL token and an 8-character access code. No emails, profiles, or tracking cookies.",
+  },
+  {
+    q: "What happens when the timer hits zero?",
+    a: "Access is revoked immediately on the server clock in UTC (HTTP 410 Gone). The cleanup worker then deletes database rows, token hashes, and stored files permanently.",
+  },
+  {
+    q: "Can I share both text and files in one drop?",
+    a: "Yes. Paste clipboard text, attach up to 20 files, or combine both. Recipients get one-click copy, individual file downloads, or a ZIP bundle.",
+  },
+  {
+    q: "How are share links and codes protected?",
+    a: "Raw tokens and access codes are never stored in the database — only keyed HMAC-SHA256 hashes verified with constant-time comparison and rate limits.",
+  },
+];
 
 export default function HomePage() {
   const [selectedDuration, setSelectedDuration] = useState<string | number>("24h");
@@ -22,99 +40,202 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-center py-10 sm:py-16 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto w-full space-y-10">
-        {/* Hero Section */}
-        {!uploadResult && (
-          <div className="text-center space-y-4">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-800 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-neutral-900 animate-pulse" />
-              Privacy-First Online Clipboard
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
-              Your clipboard. Your timer. <br className="hidden sm:inline" />
-              No account.
+    <div className="flex-1">
+      <div className="lab-container">
+        {/* Hero */}
+        {!uploadResult ? (
+          <section className="pt-4 pb-12 sm:pb-16">
+            <h1
+              className="lab-display-in font-lab-display font-extrabold leading-[0.88] tracking-[-0.02em] select-none transition-colors duration-500"
+              style={{
+                fontSize: "clamp(72px, 19vw, 196px)",
+                color: "var(--accent)",
+              }}
+            >
+              temp
             </h1>
 
-            <p className="text-sm sm:text-base text-neutral-600 max-w-lg mx-auto leading-relaxed">
-              Paste text, drop files, or both — share via link or 8-character code. Everything
-              expires automatically and is wiped from storage.
-            </p>
-          </div>
-        )}
+            <div className="mt-8 sm:mt-12 md:ml-[46%] max-w-[34ch] space-y-4">
+              <p className="lab-large">
+                Your clipboard. Your timer. No account. Paste text, drop files, or both — share by
+                link or code before everything wipes.
+              </p>
 
-        {/* Upload Container or Share Confirmation */}
-        {uploadResult ? (
-          <ShareConfirmation
-            payload={uploadResult}
-            onReset={() => setUploadResult(null)}
-          />
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] lab-surface-yellow font-lab-mono text-[12px] leading-[16px] whitespace-nowrap">
+                <span>●</span>
+                <span>auto-deletes at expiry · zero tracking</span>
+              </div>
+            </div>
+          </section>
         ) : (
-          <div className="bg-white border border-neutral-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-            {/* Expiry Selector */}
-            <ExpirySelector
-              selectedDuration={selectedDuration}
-              onChange={setSelectedDuration}
-            />
-
-            {/* Drag & Drop Area */}
-            <UploadDropzone
-              selectedDuration={selectedDuration}
-              onUploadComplete={(result) => setUploadResult(result)}
-            />
-
-            {/* Privacy highlights */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-neutral-100 text-xs text-neutral-600">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-neutral-700 shrink-0" />
-                <span>Zero account, cookies, or tracking</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-neutral-700 shrink-0" />
-                <span>Server-enforced UTC expiry clock</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-neutral-700 shrink-0" />
-                <span>Automatic multi-region physical deletion</span>
-              </div>
+          <section className="pt-4 pb-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h1
+                className="lab-display-in font-lab-display font-extrabold leading-[0.9] select-none transition-colors duration-500"
+                style={{
+                  fontSize: "clamp(48px, 10vw, 112px)",
+                  color: "var(--accent)",
+                }}
+              >
+                ready
+              </h1>
+              <button
+                type="button"
+                onClick={() => setUploadResult(null)}
+                className="lab-btn lab-btn-pill lab-btn-dark"
+              >
+                /New Drop
+              </button>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Quick code access card */}
+        {/* Primary Workspace */}
+        <section className="space-y-[4px]">
+          {uploadResult ? (
+            <ShareConfirmation
+              payload={uploadResult}
+              onReset={() => setUploadResult(null)}
+            />
+          ) : (
+            <>
+              <ExpirySelector
+                selectedDuration={selectedDuration}
+                onChange={setSelectedDuration}
+              />
+              <UploadDropzone
+                selectedDuration={selectedDuration}
+                onUploadComplete={(result) => setUploadResult(result)}
+              />
+            </>
+          )}
+        </section>
+
+        {/* Paired Stats + Retrieve row (alternating Soft 16px / Strong 48px) */}
         {!uploadResult && (
-          <div className="bg-neutral-50 border border-neutral-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-neutral-200/80 flex items-center justify-center text-neutral-700 shrink-0">
-                <KeyRound className="w-4 h-4" />
+          <section className="mt-[4px] grid grid-cols-1 md:grid-cols-2 gap-[4px]">
+            {/* Left: Soft 16px dark card — Spec numbers */}
+            <div className="lab-surface-dark lab-card-soft p-7 sm:p-8 flex flex-col justify-between gap-8 min-h-[220px]">
+              <div className="flex items-center justify-between font-lab-mono text-[12px] text-[var(--card-text)]">
+                <span>/Limits</span>
+                <span>UTC clock</span>
               </div>
-              <div>
-                <h4 className="text-xs font-bold text-neutral-900">Have an access code?</h4>
-                <p className="text-xs text-neutral-500">
-                  Recipient without the link? Enter your 8-character access code here.
-                </p>
+
+              <div className="grid grid-cols-3 gap-4 tabular-nums">
+                <div>
+                  <div className="font-lab-mono text-[28px] sm:text-[36px] leading-none text-[var(--card-fg)]">
+                    100
+                  </div>
+                  <div className="font-lab-mono text-[11px] mt-2 opacity-75">MB / file</div>
+                </div>
+                <div>
+                  <div className="font-lab-mono text-[28px] sm:text-[36px] leading-none text-[var(--card-fg)]">
+                    020
+                  </div>
+                  <div className="font-lab-mono text-[11px] mt-2 opacity-75">max files</div>
+                </div>
+                <div>
+                  <div className="font-lab-mono text-[28px] sm:text-[36px] leading-none text-[var(--card-fg)]">
+                    007
+                  </div>
+                  <div className="font-lab-mono text-[11px] mt-2 opacity-75">days max</div>
+                </div>
               </div>
+
+              <p className="font-lab-mono text-[12px] leading-[20px] opacity-80">
+                Server-enforced expiry · private bucket storage · early creator wipe
+              </p>
             </div>
 
-            <form onSubmit={handleQuickCodeSubmit} className="flex items-center gap-2 w-full sm:w-auto">
-              <input
-                type="text"
-                placeholder="e.g. 7K9P-M2XQ"
-                value={quickCode}
-                onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
-                className="w-full sm:w-36 px-3 py-1.5 bg-white border border-neutral-300 rounded-lg text-xs font-mono uppercase text-center focus:outline-hidden"
-              />
-              <button
-                type="submit"
-                className="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold shrink-0 transition-colors shadow-2xs cursor-pointer"
-              >
-                Retrieve
-              </button>
+            {/* Right: Strong 48px accent card — Quick Code Retrieve */}
+            <form
+              onSubmit={handleQuickCodeSubmit}
+              className="lab-surface-accent lab-card-strong p-7 sm:p-8 flex flex-col justify-between gap-6 min-h-[220px]"
+            >
+              <div className="flex items-center justify-between font-lab-mono text-[12px]">
+                <span>/Retrieve</span>
+                <span>8-char code</span>
+              </div>
+
+              <div className="space-y-3">
+                <p className="font-lab-sans font-medium text-[20px] sm:text-[22px] leading-[26px]">
+                  Have an access code? Unlock it directly.
+                </p>
+                <input
+                  id="quick-access-code"
+                  name="accessCode"
+                  type="text"
+                  placeholder="7K9P-M2XQ"
+                  value={quickCode}
+                  onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
+                  className="w-full h-[44px] px-4 rounded-[8px] bg-[#faf7f2] text-[#1c1917] placeholder:text-[#7c7267] font-lab-mono text-[16px] tracking-[0.14em] uppercase focus:outline-none focus:ring-2 focus:ring-[#1c1917]"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button type="submit" className="lab-btn lab-btn-pill lab-btn-dark">
+                  /Unlock
+                </button>
+              </div>
             </form>
-          </div>
+          </section>
         )}
       </div>
+
+      {/* Full-bleed decorative marquee band */}
+      {!uploadResult && (
+        <div
+          className="mt-20 mb-20 overflow-hidden select-none border-y border-[var(--rule)] py-4"
+          aria-hidden="true"
+        >
+          <div className="lab-marquee-track">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <span
+                key={i}
+                className="font-lab-display font-bold text-[40px] sm:text-[64px] leading-none mx-8 transition-colors duration-500 whitespace-nowrap"
+                style={{ color: "var(--accent)" }}
+              >
+                PASTE · DROP · EXPIRE ·
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* FAQ Accordion with hairline 1px rules and /show · /hide */}
+      {!uploadResult && (
+        <section id="faq" className="lab-container pb-4">
+          <h2
+            className="font-lab-display font-extrabold leading-none mb-8 transition-colors duration-500"
+            style={{
+              fontSize: "clamp(48px, 10vw, 96px)",
+              color: "var(--accent)",
+            }}
+          >
+            FAQ
+          </h2>
+
+          <div className="border-t border-[var(--rule-strong)]">
+            {FAQ_ITEMS.map((item) => (
+              <details
+                key={item.q}
+                className="lab-faq border-b border-[var(--rule-strong)] font-lab-mono"
+              >
+                <summary className="flex items-center justify-between gap-4 py-3 min-h-[48px] cursor-pointer text-[14px] leading-[24px] hover:opacity-70 transition-opacity">
+                  <span>{item.q}</span>
+                  <span className="shrink-0 text-[12px] opacity-80">
+                    <span className="lab-faq-closed">/show</span>
+                    <span className="lab-faq-open">/hide</span>
+                  </span>
+                </summary>
+                <p className="pb-5 max-w-[65ch] text-[13px] leading-[22px] opacity-85">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

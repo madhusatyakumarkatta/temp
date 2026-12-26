@@ -1,6 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { IBM_Plex_Mono, Manrope, Doto } from "next/font/google";
+import { LabChrome } from "@/components/LabChrome";
 import "./globals.css";
+
+const labMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-lab-mono",
+  display: "swap",
+});
+
+const labSans = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-lab-sans",
+  display: "swap",
+});
+
+const labDisplay = Doto({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-lab-display",
+  display: "swap",
+});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -8,12 +31,21 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "temp — Privacy-First Online Clipboard & File Sharing",
+  title: "temp — Ephemeral Online Clipboard & File Drop",
   description:
-    "Paste text or upload files to share temporarily without accounts or tracking. Everything expires and is permanently deleted from storage.",
-  keywords: ["online clipboard", "temporary text sharing", "temporary file sharing", "ephemeral storage", "no account upload"],
+    "Paste text or drop files to share temporarily without accounts or tracking. Everything expires automatically and wipes from storage.",
+  keywords: [
+    "online clipboard",
+    "temporary text sharing",
+    "temporary file sharing",
+    "ephemeral storage",
+    "no account upload",
+  ],
   authors: [{ name: "temp" }],
 };
+
+// Apply saved theme (or default dark between 19:00 and 07:00) before paint to prevent flash
+const themeInitScript = `(function(){try{var s=localStorage.getItem("temp-theme");var t=s==="dark"||s==="light"?s:((new Date()).getHours()>=19||(new Date()).getHours()<7?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -21,63 +53,28 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-[#fafafa] text-neutral-900 selection:bg-neutral-900 selection:text-white">
-        <header className="sticky top-0 z-50 border-b border-neutral-200/80 bg-white/80 backdrop-blur-md">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="w-8 h-8 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-bold text-sm tracking-tight shadow-sm transition-transform group-hover:scale-105">
-                T
-              </div>
-              <div>
-                <span className="font-semibold text-base text-neutral-950 tracking-tight">
-                  temp
-                </span>
-                <span className="hidden sm:inline-block ml-2.5 text-xs text-neutral-600 font-normal border-l border-neutral-200 pl-2.5">
-                  Paste. Drop. Expire.
-                </span>
-              </div>
-            </Link>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${labMono.variable} ${labSans.variable} ${labDisplay.variable} h-full`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full flex flex-col">
+        <LabChrome />
 
-            <nav className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
-              <Link
-                href="/retrieve"
-                className="px-3 py-1.5 rounded-md text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 transition-colors"
-              >
-                Access with Code
-              </Link>
-              <Link
-                href="/privacy"
-                className="px-3 py-1.5 rounded-md text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 transition-colors hidden sm:inline-block"
-              >
-                Privacy & Deletion
-              </Link>
-              <Link
-                href="/"
-                className="px-3.5 py-1.5 rounded-md bg-neutral-900 text-white hover:bg-neutral-800 transition-colors shadow-xs"
-              >
-                New Drop
-              </Link>
-            </nav>
-          </div>
-        </header>
+        <main className="flex-1 flex flex-col pt-[76px]">{children}</main>
 
-        <main className="flex-1 flex flex-col">{children}</main>
-
-        <footer className="border-t border-neutral-200 bg-white py-8 mt-16">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
-            <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
-              <span className="font-medium text-neutral-700">temp</span>
-              <span>•</span>
-              <span>Collect less. Store temporarily. Delete reliably.</span>
-            </div>
-            <div className="flex items-center gap-4">
-              <Link href="/privacy" className="hover:text-neutral-900 transition-colors">
-                Retention Policy
+        <footer className="lab-container pt-[96px] pb-[24px]">
+          <div className="border-t border-[var(--rule-strong)] pt-[16px] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-lab-mono text-[14px] leading-[24px]">
+            <span>©2026 temp</span>
+            <div className="flex items-center gap-6">
+              <Link href="/retrieve" className="hover:underline underline-offset-4">
+                Retrieve
               </Link>
-              <span>•</span>
-              <Link href="/retrieve" className="hover:text-neutral-900 transition-colors">
-                Retrieve Drop
+              <Link href="/privacy" className="hover:underline underline-offset-4">
+                Privacy
               </Link>
             </div>
           </div>

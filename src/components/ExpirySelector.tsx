@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { Clock } from "lucide-react";
 
 export interface ExpiryOption {
   id: string;
@@ -11,12 +10,12 @@ export interface ExpiryOption {
 }
 
 export const PRESETS: ExpiryOption[] = [
-  { id: "10m", label: "10 min", description: "Quick handoff", seconds: 10 * 60 },
-  { id: "1h", label: "1 hour", description: "Brief sharing", seconds: 60 * 60 },
-  { id: "6h", label: "6 hours", description: "Work session", seconds: 6 * 60 * 60 },
-  { id: "24h", label: "24 hours", description: "Recommended", seconds: 24 * 60 * 60 },
-  { id: "3d", label: "3 days", description: "Extended review", seconds: 3 * 24 * 60 * 60 },
-  { id: "7d", label: "7 days", description: "Maximum duration", seconds: 7 * 24 * 60 * 60 },
+  { id: "10m", label: "10m", description: "Quick", seconds: 10 * 60 },
+  { id: "1h", label: "1h", description: "Brief", seconds: 60 * 60 },
+  { id: "6h", label: "6h", description: "Session", seconds: 6 * 60 * 60 },
+  { id: "24h", label: "24h", description: "Default", seconds: 24 * 60 * 60 },
+  { id: "3d", label: "3d", description: "Extended", seconds: 3 * 24 * 60 * 60 },
+  { id: "7d", label: "7d", description: "Maximum", seconds: 7 * 24 * 60 * 60 },
 ];
 
 interface ExpirySelectorProps {
@@ -50,46 +49,12 @@ export function ExpirySelector({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-neutral-500" />
-          Expiry Duration
-        </label>
-        <span className="text-xs text-neutral-600">Files delete automatically at expiry</span>
-      </div>
-
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-        {PRESETS.map((preset) => {
-          const isSelected = !isCustom && selectedDuration === preset.id;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              disabled={disabled}
-              onClick={() => handlePresetSelect(preset.id)}
-              className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-lg border text-center transition-all ${
-                isSelected
-                  ? "border-neutral-900 bg-neutral-900 text-white shadow-xs"
-                  : "border-neutral-200 bg-white hover:border-neutral-300 text-neutral-800"
-              } ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
-            >
-              <span className="text-xs font-semibold">{preset.label}</span>
-              <span
-                className={`text-[10px] mt-0.5 ${
-                  isSelected ? "text-neutral-300" : "text-neutral-600"
-                }`}
-              >
-                {preset.description}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex items-center justify-between pt-1">
+    <div className="lab-surface-paper lab-card-soft p-4 sm:p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-lab-mono text-[12px] leading-[20px]">
+        <span className="font-medium">/Expiry</span>
         <button
           type="button"
+          disabled={disabled}
           onClick={() => {
             setIsCustom(!isCustom);
             if (!isCustom) {
@@ -98,39 +63,64 @@ export function ExpirySelector({
               onChange("24h");
             }
           }}
-          className="text-xs text-neutral-600 hover:text-neutral-900 underline underline-offset-2 transition-colors cursor-pointer"
+          className="underline underline-offset-4 hover:opacity-70 transition-opacity cursor-pointer disabled:opacity-40"
         >
-          {isCustom ? "← Use standard presets" : "Need a custom duration?"}
+          {isCustom ? "/presets" : "/custom"}
         </button>
-
-        {isCustom && (
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min="1"
-              max={customUnit === "hours" ? "168" : "7"}
-              value={customValue}
-              onChange={(e) => {
-                setCustomValue(e.target.value);
-                handleCustomChange(e.target.value, customUnit);
-              }}
-              className="w-16 px-2 py-1 text-xs border border-neutral-300 rounded bg-white text-center font-medium"
-            />
-            <select
-              value={customUnit}
-              onChange={(e) => {
-                const unit = e.target.value as "hours" | "days";
-                setCustomUnit(unit);
-                handleCustomChange(customValue, unit);
-              }}
-              className="text-xs border border-neutral-300 rounded px-2 py-1 bg-white"
-            >
-              <option value="hours">Hours</option>
-              <option value="days">Days</option>
-            </select>
-          </div>
-        )}
       </div>
+
+      {!isCustom ? (
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-[4px]">
+          {PRESETS.map((preset) => {
+            const isSelected = selectedDuration === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => handlePresetSelect(preset.id)}
+                className={`h-[48px] px-2 rounded-[8px] flex flex-col items-center justify-center font-lab-mono transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isSelected
+                    ? "bg-[var(--card)] text-[var(--card-fg)]"
+                    : "bg-transparent text-[var(--paper-fg)] shadow-[inset_0_0_0_1px_rgba(30,27,24,0.22)] hover:shadow-[inset_0_0_0_1px_#1e1b18,inset_0_0_0_999px_rgba(30,27,24,0.06)]"
+                }`}
+              >
+                <span className="text-[14px] leading-[16px] tabular-nums">{preset.label}</span>
+                <span className="text-[10px] leading-[14px] opacity-80">{preset.description}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-[4px] font-lab-mono">
+          <input
+            type="number"
+            min="1"
+            max={customUnit === "hours" ? "168" : "7"}
+            value={customValue}
+            disabled={disabled}
+            onChange={(e) => {
+              setCustomValue(e.target.value);
+              handleCustomChange(e.target.value, customUnit);
+            }}
+            className="w-24 h-[40px] px-3 rounded-[8px] bg-transparent text-[var(--paper-fg)] shadow-[inset_0_0_0_1px_#1e1b18] text-[14px] text-center tabular-nums focus:outline-none"
+          />
+          <select
+            value={customUnit}
+            disabled={disabled}
+            onChange={(e) => {
+              const unit = e.target.value as "hours" | "days";
+              setCustomUnit(unit);
+              handleCustomChange(customValue, unit);
+            }}
+            className="h-[40px] px-3 rounded-[8px] bg-[var(--card)] text-[var(--card-fg)] text-[14px] cursor-pointer focus:outline-none"
+          >
+            <option value="hours">hours</option>
+            <option value="days">days</option>
+          </select>
+          <span className="text-[12px] ml-2">5 min min · 7 days max</span>
+        </div>
+      )}
     </div>
   );
 }
