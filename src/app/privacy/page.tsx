@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Privacy & Deletion Policy — temp",
+  title: "Privacy · temp",
   description:
     "How temp handles clipboard and file retention, cryptographic access, Supabase Storage isolation, automatic deletion, and infrastructure boundaries.",
 };

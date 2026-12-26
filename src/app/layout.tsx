@@ -33,7 +33,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "temp — Ephemeral Online Clipboard & File Drop",
+  title: "temp — Online Clipboard",
   description:
     "Paste text or drop files to share temporarily without accounts or tracking. Everything expires automatically and wipes from storage.",
   keywords: [
